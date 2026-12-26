@@ -63,6 +63,9 @@ class Settings:
     # --- secret verification ---
     verify_secrets: bool = False    # validate found keys read-only against providers
 
+    # --- out-of-band (SSRF / blind) ---
+    oast_domain: str | None = None  # collaborator domain for out-of-band callbacks
+
     # --- optional api keys (name -> key); env vars override; keyless works without ---
     api_keys: dict[str, str] = field(default_factory=dict)
 

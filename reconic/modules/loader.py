@@ -23,6 +23,7 @@ from reconic.modules import (
     ports,  # noqa: F401
     probe,  # noqa: F401
     sqli,  # noqa: F401
+    ssrf,  # noqa: F401
     subdomains,  # noqa: F401
     takeover,  # noqa: F401
     tech,  # noqa: F401

@@ -101,6 +101,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--verify-secrets", action="store_true",
         help="validate discovered API keys with a read-only call to each provider")
+    parser.add_argument(
+        "--oast", metavar="DOMAIN",
+        help="collaborator domain for out-of-band SSRF callbacks "
+             "(e.g. your Burp Collaborator or interactsh host)")
 
     authg = parser.add_argument_group("authentication")
     authg.add_argument("--cookie", metavar="C",
@@ -166,6 +170,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         settings.cve_lookup = True
     if getattr(args, "verify_secrets", False):
         settings.verify_secrets = True
+    if getattr(args, "oast", None):
+        settings.oast_domain = args.oast.strip().lstrip(".")
 
     # Explicit perf/stealth flags override the profile.
     for attr in ("concurrency", "timeout", "retries", "rate", "jitter"):

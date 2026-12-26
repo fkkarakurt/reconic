@@ -116,6 +116,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             f"A {sq.data.get('database', 'SQL')} error is triggered via the "
             f"'{sq.data.get('parameter', '?')}' parameter.", sq.value))
 
+    for sr in f_by_kind.get("ssrf", []):
+        paths.append(_path(
+            f"SSRF: {sr.value}", sr.severity,
+            sr.data.get("note", "The server fetches an attacker-controlled URL."),
+            sr.value))
+
     for ti in f_by_kind.get("template_injection", []):
         paths.append(_path(
             f"Template injection: {ti.value}", ti.severity,
