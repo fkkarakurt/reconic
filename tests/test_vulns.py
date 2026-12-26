@@ -4,7 +4,35 @@ import pytest
 
 from reconic.config import build_settings
 from reconic.core.model import Target
-from reconic.modules.vulns import VulnsModule
+from reconic.modules.vulns import (
+    VulnsModule,
+    reflected_chars,
+    xss_marker,
+    xss_verdict,
+)
+
+
+def test_xss_verdict_high_when_angle_brackets_survive():
+    canary = "recxDEAD"
+    body = f"x {xss_marker(canary)} y"  # everything raw
+    assert reflected_chars(body, canary) == {"<", ">", "'", '"'}
+    sev, _ = xss_verdict(reflected_chars(body, canary))
+    assert sev == "high"
+
+
+def test_xss_verdict_medium_when_only_quote_survives():
+    # simulate a server that encodes < > but not the single quote
+    canary = "recxBEEF"
+    body = f"var s='{canary}SQ'"  # only the SQ'/quote token survives
+    assert xss_verdict(reflected_chars(body, canary)) == (
+        "medium", "breakout characters reflected unencoded: '")
+
+
+def test_xss_verdict_none_when_all_encoded():
+    canary = "recxFEED"
+    body = f"{canary}LT&lt;{canary}GT&gt;"  # angle brackets HTML-encoded
+    assert reflected_chars(body, canary) == set()
+    assert xss_verdict(set()) is None
 
 
 def _resp(status=200, headers=None, text=""):

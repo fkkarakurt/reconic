@@ -22,6 +22,7 @@ import asyncio
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from reconic.core.model import Finding, Target
+from reconic.core.surface import injectable_urls
 from reconic.core.transport import Transport
 from reconic.modules import register
 from reconic.modules.base import Module
@@ -72,13 +73,9 @@ class InjectModule(Module):
 
     async def run(self, target: Target, transport: Transport | None) -> None:
         assert transport is not None
-        host = urlparse(target.base_url).netloc
-        urls = [target.base_url]
-        for f in target.of_kind("js_endpoint"):
-            v = f.value
-            if "?" in v and (v.startswith("http") and host in v):
-                urls.append(v)
-        urls = list(dict.fromkeys(urls))[:_MAX_URLS]
+        # Base URL (gets a synthetic ?q=) plus every discovered parameterised URL.
+        urls = [target.base_url, *injectable_urls(target, limit=_MAX_URLS)]
+        urls = list(dict.fromkeys(urls))[:_MAX_URLS + 1]
 
         found: set[str] = set()
         for url in urls:

@@ -94,6 +94,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             f"The '{r.data.get('parameter', 'redirect')}' parameter redirects off-site.",
             r.value))
 
+    for sq in f_by_kind.get("sql_injection", []):
+        paths.append(_path(
+            f"SQL injection: {sq.value}", sq.severity,
+            f"A {sq.data.get('database', 'SQL')} error is triggered via the "
+            f"'{sq.data.get('parameter', '?')}' parameter.", sq.value))
+
     for ti in f_by_kind.get("template_injection", []):
         paths.append(_path(
             f"Template injection: {ti.value}", ti.severity,
