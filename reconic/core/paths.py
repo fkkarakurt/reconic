@@ -128,6 +128,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             sr.data.get("note", "The server fetches an attacker-controlled URL."),
             sr.value))
 
+    for jw in f_by_kind.get("jwt_weakness", []):
+        paths.append(_path(
+            f"Forgeable JWT: {jw.value}", jw.severity,
+            jw.data.get("note", "The token's signature can be forged."),
+            jw.value))
+
     for xe in f_by_kind.get("xxe", []):
         paths.append(_path(
             f"XXE: {xe.value}", xe.severity,
