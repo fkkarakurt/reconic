@@ -114,6 +114,10 @@ docker run --rm reconic -u example.com
 # full scan, console output
 reconic -u example.com
 
+# one-shot deep scan: every safe heavy check in a single flag
+# (secret verification + live CVE + 403-bypass + deeper discovery)
+reconic -u example.com --deep
+
 # low-and-slow against a protected target
 reconic -u example.com --profile stealth
 

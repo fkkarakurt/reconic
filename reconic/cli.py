@@ -13,7 +13,13 @@ import asyncio
 from pathlib import Path
 
 from reconic import __version__
-from reconic.config import PROFILES, Settings, apply_anonymity, build_settings
+from reconic.config import (
+    PROFILES,
+    Settings,
+    apply_anonymity,
+    apply_deep,
+    build_settings,
+)
 from reconic.console import console, die, show_banner
 from reconic.core.engine import run_scan
 from reconic.modules import (
@@ -99,6 +105,10 @@ def build_parser() -> argparse.ArgumentParser:
     perf.add_argument("--wordlist", help="wordlist path for discovery modules")
 
     parser.add_argument(
+        "--deep", action="store_true",
+        help="autonomy switch: enable every safe heavy check in one flag "
+             "(secret verification + live CVE + 403-bypass + deeper discovery)")
+    parser.add_argument(
         "--verify-secrets", action="store_true",
         help="validate discovered API keys with a read-only call to each provider")
     parser.add_argument(
@@ -168,6 +178,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         settings.bypass = True
     if args.cve:
         settings.cve_lookup = True
+    if getattr(args, "deep", False):
+        settings.deep = True
     if getattr(args, "verify_secrets", False):
         settings.verify_secrets = True
     if getattr(args, "oast", None):
@@ -253,6 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.config:
         settings.merge_file(Path(args.config))
     settings = _apply_overrides(settings, args)
+    deep_notes = apply_deep(settings)
     anon_notes = apply_anonymity(settings)
 
     if args.check_egress:
@@ -260,6 +273,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if not settings.silent:
         show_banner()
+        if deep_notes:
+            from reconic.console import err_console
+            for note in deep_notes:
+                err_console.print(f"[muted]{note}[/muted]")
         if anon_notes:
             from reconic.console import err_console
             for note in anon_notes:

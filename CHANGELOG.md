@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **`--deep` autonomy switch**: a single flag that enables every safe,
+  non-destructive heavy check at once — live secret verification, NVD CVE
+  lookup, 401/403 bypass, and deeper content discovery — so one run covers
+  everything Reconic can without juggling a dozen flags. Out-of-band checks
+  still require `--oast` (they need an external collaborator host).
 - **Email spoofing exposure** (`mailsec`): DNS-only SPF/DMARC posture check that
   flags missing or permissive policies (`+all`, `p=none`, no DMARC).
 - **GraphQL schema leak via field suggestions**: when introspection is off, a
