@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Operator anonymity**: `--tor` routes HTTP through Tor, `--doh` resolves names
+  over HTTPS (no system-resolver leak), and `--anonymous` combines both and
+  disables raw-socket scans that would expose the real IP. `--check-egress`
+  reports the address a target would see; an anonymous scan refuses to start if
+  the Tor egress is unreachable rather than falling back to a direct connection.
 - **Authenticated scanning**: `--cookie` and `--bearer` attach a session to every
   request so the whole tool runs against the logged-in surface; a new `authz`
   module replays privileged endpoints with and without the session and flags

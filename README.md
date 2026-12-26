@@ -128,6 +128,10 @@ reconic -u example.com -m ports --ports all --proxy http://127.0.0.1:8080
 reconic -u example.com --cookie "session=..."
 reconic -u example.com --bearer "<jwt>"
 
+# anonymous scan: Tor egress + DNS over HTTPS, raw-socket scans disabled
+reconic -u example.com --anonymous
+reconic -u example.com --check-egress   # confirm the IP a target would see
+
 # generate a shareable HTML report
 reconic -u example.com -o html
 
