@@ -61,14 +61,16 @@ not promise to find every vulnerability; no tool honestly can.
 | `takeover` | Subdomain takeover detection via dangling-CNAME fingerprints |
 | `tech` | Technology fingerprinting + NVD/CVE correlation (`--cve` for live NVD lookup) |
 | `crawl` | Page crawl + parameter discovery (forms, links, inline-script URLs, Wayback) |
+| `paramminer` | Discovers hidden query parameters on known paths by probing a name list |
 | `content` | Recursive directory/file discovery with soft-404 filtering, sensitive-file hunting, and `--bypass` for 401/403 bypass testing |
 | `js` | Endpoint and secret extraction from JavaScript |
 | `cloudstore` | Exposed S3/GCS bucket discovery (read-only) |
 | `apis` | GraphQL introspection, exposed OpenAPI/Swagger specs, security.txt |
 | `debugleak` | Debug-mode / stack-trace disclosure (Django, Rails, Laravel, Spring, …) |
 | `vulns` | Non-destructive signals: CORS misconfig, open redirect, reflected XSS |
-| `sqli` | SQL injection signal — error-based and boolean-based |
+| `sqli` | SQL injection signal — error-based, quote-syntax and boolean-based |
 | `inject` | Confirmable injection signals: template injection, local file read, CRLF |
+| `authz` | Missing access-control checks on an authenticated scan |
 | `correlate` | Verifies leaked endpoints and synthesises ranked attack paths |
 
 Every active check is non-destructive by design: a single benign request with a
@@ -121,6 +123,10 @@ reconic -u example.com -m tech --cve
 
 # full port sweep through a proxy
 reconic -u example.com -m ports --ports all --proxy http://127.0.0.1:8080
+
+# authenticated scan: the whole tool runs with your session
+reconic -u example.com --cookie "session=..."
+reconic -u example.com --bearer "<jwt>"
 
 # generate a shareable HTML report
 reconic -u example.com -o html

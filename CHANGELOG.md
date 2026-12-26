@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Authenticated scanning**: `--cookie` and `--bearer` attach a session to every
+  request so the whole tool runs against the logged-in surface; a new `authz`
+  module replays privileged endpoints with and without the session and flags
+  missing access control.
+- **Parameter mining** (`paramminer`): discovers hidden query parameters on known
+  paths, so injection modules reach parameters that are built in JavaScript and
+  never linked.
 - **See past the CDN**: CDN/edge IP attribution labels port results as edge (not
   origin), and a new `origin` module surfaces in-scope hosts, records and MX that
   resolve outside the CDN as origin candidates (potential WAF bypass).
