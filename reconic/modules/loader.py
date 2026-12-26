@@ -7,6 +7,7 @@ modules are added here as they come online.
 from __future__ import annotations
 
 from reconic.modules import (
+    cloudstore,  # noqa: F401
     content,  # noqa: F401
     correlate,  # noqa: F401
     dns,  # noqa: F401

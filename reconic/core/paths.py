@@ -38,6 +38,13 @@ def build_attack_paths(target: Target) -> list[Finding]:
             "A credential is exposed in client-side code; validate and report it.",
             s.value))
 
+    for b in f_by_kind.get("cloud_bucket", []):
+        if b.data.get("state") == "public":
+            paths.append(_path(
+                f"Public cloud bucket: {b.data.get('bucket', b.value)}", b.severity,
+                "Object storage outside the WAF is publicly listable; review its "
+                "contents for exposed data.", b.value))
+
     for t in f_by_kind.get("subdomain_takeover", []):
         paths.append(_path(
             f"Subdomain takeover: {t.value}", t.severity,
