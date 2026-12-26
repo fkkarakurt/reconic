@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from reconic.modules import (
     apis,  # noqa: F401
+    authz,  # noqa: F401
     cloudstore,  # noqa: F401
     content,  # noqa: F401
     correlate,  # noqa: F401

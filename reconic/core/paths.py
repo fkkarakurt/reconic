@@ -76,6 +76,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             "A public OpenAPI/Swagger spec maps every endpoint and parameter.",
             s.value))
 
+    for bac in f_by_kind.get("broken_access_control", []):
+        paths.append(_path(
+            f"Missing access control: {bac.value}", bac.severity,
+            "A privileged endpoint serves its content without a session.",
+            bac.value))
+
     for a in f_by_kind.get("access_bypass", []):
         paths.append(_path(
             f"Access-control bypass: {a.value}", a.severity,

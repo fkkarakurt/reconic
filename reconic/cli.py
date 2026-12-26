@@ -98,6 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     perf.add_argument("--wordlist", help="wordlist path for discovery modules")
 
+    authg = parser.add_argument_group("authentication")
+    authg.add_argument("--cookie", metavar="C",
+                       help="session cookie sent on every request (authenticated scan)")
+    authg.add_argument("--bearer", metavar="TOKEN",
+                       help="OAuth/JWT bearer token sent as Authorization on every request")
+
     disc = parser.add_argument_group("content discovery")
     disc.add_argument(
         "-x",
@@ -158,6 +164,10 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         if ":" in raw:
             key, _, value = raw.partition(":")
             settings.extra_headers[key.strip()] = value.strip()
+    if getattr(args, "cookie", None):
+        settings.extra_headers["Cookie"] = args.cookie
+    if getattr(args, "bearer", None):
+        settings.extra_headers["Authorization"] = f"Bearer {args.bearer}"
     return settings
 
 

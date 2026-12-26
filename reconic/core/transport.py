@@ -86,7 +86,8 @@ class Transport:
             await client.aclose()
 
     # ---- identity -------------------------------------------------------
-    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+    def _headers(self, extra: dict[str, str] | None = None,
+                 authless: bool = False) -> dict[str, str]:
         headers = {
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9",
@@ -95,7 +96,13 @@ class Transport:
             headers["User-Agent"] = next(self._ua_cycle)
         else:
             headers["User-Agent"] = _USER_AGENTS[0]
-        headers.update(self.settings.extra_headers)
+        extra_headers = self.settings.extra_headers
+        if authless:
+            # Drop session credentials so access control can be tested with and
+            # without authentication.
+            extra_headers = {k: v for k, v in extra_headers.items()
+                             if k.lower() not in ("cookie", "authorization")}
+        headers.update(extra_headers)
         if extra:
             headers.update(extra)
         return headers
@@ -130,6 +137,7 @@ class Transport:
         *,
         headers: dict[str, str] | None = None,
         read_body: bool = True,
+        authless: bool = False,
         **kwargs,
     ) -> Response | None:
         """Perform one rate-limited, retrying, WAF-aware request.
@@ -148,7 +156,8 @@ class Transport:
             async with self._sem:
                 try:
                     resp = await client.request(
-                        method, url, headers=self._headers(headers), **kwargs
+                        method, url,
+                        headers=self._headers(headers, authless=authless), **kwargs
                     )
                 except (httpx.TransportError, httpx.TimeoutException):
                     if attempt + 1 >= attempts:
