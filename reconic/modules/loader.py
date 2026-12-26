@@ -31,6 +31,7 @@ from reconic.modules import (
     tech,  # noqa: F401
     verifysecrets,  # noqa: F401
     vulns,  # noqa: F401
+    xxe,  # noqa: F401
 )
 
 __all__: list[str] = []

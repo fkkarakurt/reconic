@@ -128,6 +128,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             sr.data.get("note", "The server fetches an attacker-controlled URL."),
             sr.value))
 
+    for xe in f_by_kind.get("xxe", []):
+        paths.append(_path(
+            f"XXE: {xe.value}", xe.severity,
+            xe.data.get("note", "An XML external entity was resolved server-side."),
+            xe.value))
+
     for ti in f_by_kind.get("template_injection", []):
         paths.append(_path(
             f"Template injection: {ti.value}", ti.severity,
