@@ -23,6 +23,14 @@ _GRAPHQL_PATHS = [
     "/api/query", "/graphql/console", "/graphiql",
 ]
 _INTROSPECTION = {"query": "{__schema{queryType{name}}}"}
+# A deliberately misspelled meta-field. A server with field suggestions on
+# answers with "Did you mean ...", leaking real names even if introspection is off.
+_SUGGEST = {"query": "{__typ}"}
+
+
+def suggestion_leak(text: str) -> bool:
+    low = text[:8192].lower()
+    return "did you mean" in low
 
 _SPEC_PATHS = [
     "/swagger.json", "/openapi.json", "/v2/api-docs", "/v3/api-docs",
@@ -91,6 +99,17 @@ class ApisModule(Module):
                     module=self.name, kind="graphql_endpoint", value=f"{base}{path}",
                     data={"note": "GraphQL endpoint present (introspection not confirmed)."},
                     severity="info"))
+                # Introspection is off; check whether field suggestions still leak
+                # the schema a name at a time.
+                sug = await transport.request(
+                    "POST", f"{base}{path}", json=_SUGGEST, follow_redirects=False)
+                if sug is not None and suggestion_leak(getattr(sug, "text", "") or ""):
+                    target.add(Finding(
+                        module=self.name, kind="graphql_suggestion", value=f"{base}{path}",
+                        data={"note": "Field suggestions are on ('Did you mean'); the "
+                                      "schema can be recovered despite introspection "
+                                      "being disabled."},
+                        severity="medium"))
 
     async def _specs(self, transport: Transport, target: Target, base: str) -> None:
         async def probe(path: str):

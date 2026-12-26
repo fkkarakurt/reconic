@@ -80,6 +80,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             "The full GraphQL schema is readable — map mutations and fields for "
             "authorization and business-logic testing.", g.value))
 
+    for g in f_by_kind.get("graphql_suggestion", []):
+        paths.append(_path(
+            f"GraphQL schema recoverable: {g.value}", g.severity,
+            "Field suggestions leak the schema despite introspection being off.",
+            g.value))
+
     for s in f_by_kind.get("api_spec", []):
         paths.append(_path(
             f"Exposed API spec: {s.value}", s.severity,
