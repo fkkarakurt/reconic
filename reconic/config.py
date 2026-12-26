@@ -1,0 +1,104 @@
+"""Runtime configuration and stealth profiles.
+
+A :class:`Settings` object is built once from CLI flags (optionally merged with
+a YAML config file) and threaded through the engine and every module. Three
+named profiles tune the trade-off between speed and stealth; individual fields
+can still be overridden on the command line.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class Settings:
+    # --- target / scope ---
+    target: str = ""
+    scheme: str = "https"  # https | http
+
+    # --- concurrency & performance ---
+    concurrency: int = 50          # max simultaneous in-flight requests
+    timeout: float = 15.0          # per-request timeout (seconds)
+    retries: int = 2               # retries on transient failure
+
+    # --- stealth / transport ---
+    rate: float = 0.0              # requests/sec cap, 0 = unlimited
+    jitter: float = 0.0            # +/- random delay (seconds) added per request
+    rotate_user_agent: bool = True
+    proxies: list[str] = field(default_factory=list)  # rotated per request
+    follow_redirects: bool = True
+    verify_tls: bool = False       # recon targets often have broken chains
+    extra_headers: dict[str, str] = field(default_factory=dict)
+    waf_adaptive: bool = True      # auto-detect WAF and back off / reshape
+
+    # --- modules & output ---
+    modules: list[str] = field(default_factory=list)  # empty = all enabled
+    output_format: str = "console"  # console | json | jsonl | csv
+    output_file: str | None = None
+    silent: bool = False            # suppress banner/progress, clean stdout
+    wordlist: str | None = None
+
+    # --- content discovery ---
+    extensions: list[str] = field(default_factory=list)  # e.g. ["php","bak"]
+    content_depth: int = 1          # recursion depth (1 = base level only)
+
+    # --- ports ---
+    ports: str = "top"              # "top" | "all" | "80,443,8080"
+
+    profile_name: str = "normal"
+
+    def merge_file(self, path: Path) -> Settings:
+        """Overlay values from a YAML config file (CLI still wins later)."""
+        import yaml
+
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        known = {f.name for f in dataclasses.fields(self)}
+        for key, value in data.items():
+            if key in known:
+                setattr(self, key, value)
+        return self
+
+
+# Profiles are applied first; explicit CLI flags override the chosen profile.
+PROFILES: dict[str, dict] = {
+    # Loud and fast. For authorized, time-boxed scans where stealth is moot.
+    "aggressive": {
+        "concurrency": 150,
+        "timeout": 10.0,
+        "retries": 1,
+        "rate": 0.0,
+        "jitter": 0.0,
+        "waf_adaptive": False,
+    },
+    # Balanced default.
+    "normal": {
+        "concurrency": 50,
+        "timeout": 15.0,
+        "retries": 2,
+        "rate": 0.0,
+        "jitter": 0.0,
+        "waf_adaptive": True,
+    },
+    # Low and slow. Rotates identity, throttles hard, backs off on WAF signals.
+    "stealth": {
+        "concurrency": 8,
+        "timeout": 20.0,
+        "retries": 3,
+        "rate": 5.0,
+        "jitter": 0.4,
+        "rotate_user_agent": True,
+        "waf_adaptive": True,
+    },
+}
+
+
+def build_settings(profile: str = "normal") -> Settings:
+    """Create a Settings seeded from a named profile."""
+    base = PROFILES.get(profile, PROFILES["normal"])
+    settings = Settings(profile_name=profile)
+    for key, value in base.items():
+        setattr(settings, key, value)
+    return settings

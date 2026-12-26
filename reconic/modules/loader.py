@@ -1,0 +1,20 @@
+"""Importing this module registers every concrete scan module.
+
+Each import triggers the ``@register`` decorator, populating ``REGISTRY``. New
+modules are added here as they come online.
+"""
+
+from __future__ import annotations
+
+from reconic.modules import (
+    content,  # noqa: F401
+    dns,  # noqa: F401
+    headers,  # noqa: F401
+    js,  # noqa: F401
+    ports,  # noqa: F401
+    probe,  # noqa: F401
+    subdomains,  # noqa: F401
+    tech,  # noqa: F401
+)
+
+__all__: list[str] = []

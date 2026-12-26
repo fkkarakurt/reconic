@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reconic"
+version = "2.0.0"
+description = "Stealth-first attack surface intelligence toolkit"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Fatih Küçükkarakurt" }]
+keywords = [
+    "reconnaissance", "osint", "attack-surface", "bug-bounty",
+    "pentest", "subdomain", "port-scanner", "content-discovery", "waf",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+dependencies = [
+    "httpx[http2]>=0.27",
+    "dnspython>=2.6",
+    "rich>=13.7",
+    "beautifulsoup4>=4.12",
+    "Jinja2>=3.1",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://github.com/fkkarakurt/reconic"
+Repository = "https://github.com/fkkarakurt/reconic"
+Issues = "https://github.com/fkkarakurt/reconic/issues"
+
+[project.scripts]
+reconic = "reconic.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["reconic*"]
+
+[tool.setuptools.package-data]
+reconic = ["data/**/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+# The HTML report embeds a minified CSS block as a string literal.
+"reconic/output/report.py" = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

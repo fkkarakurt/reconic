@@ -1,150 +1,134 @@
-
 <p align="center">
-  <img src="https://github.com/fkkarakurt/reconic/blob/main/assets/reconicLogo.png?raw=true" alt="Logo">
+  <img src="https://github.com/fkkarakurt/reconic/blob/main/assets/reconicLogo.png?raw=true" alt="Reconic">
 </p>
 
-# Reconic | All-in-One Reconnaissance Tool
+<h1 align="center">Reconic</h1>
 
-Reconic is a network scanning and discovery tool designed to empower cybersecurity professionals and bug hunters in mapping, analyzing and securing digital infrastructures.
+<p align="center"><b>Stealth-first attack surface intelligence toolkit</b></p>
+
+<p align="center">
+  One command maps a target's attack surface, correlates it into a single
+  risk-scored picture, and does it quietly enough to survive a WAF.
+</p>
+
+---
+
+Reconic is an all-in-one reconnaissance engine for bug-bounty hunters and
+offensive security teams. Instead of printing ten disconnected tables, every
+module feeds one correlated model — host → IPs → ports → services → technology →
+CVEs → endpoints → secrets — which is then scored and rendered as console tables,
+machine-readable output, or a self-contained HTML report.
+
+Three things set it apart from the usual recon pipeline:
+
+- **A WAF-adaptive stealth engine.** Every HTTP request in the whole tool rides
+  one shared transport: rotating identities, a global token-bucket rate limiter,
+  jittered pacing, retries with backoff, and automatic WAF/CDN detection that
+  throttles and reshapes traffic the moment a protection kicks in.
+- **Correlation and risk scoring.** Findings are not a flat list. They roll up
+  into a per-host attack-surface view and a single 0–100 exposure score, so you
+  know where to look first.
+- **Continuous recon.** Snapshot a target and re-run later with `--diff` to see
+  only what changed — new subdomains, new ports, new secrets.
 
 ## Features
 
-- **WHOIS Lookup**: Automates the retrieval of domain registration details, providing insights into the ownership and administrative contacts of a target domain.
-
-- **DNS Resolution**: Executes scans to resolve DNS records, uncovering associated domains, subdomains, and critical DNS configurations.
-
-- **SSL/TLS Certificate Inspection**: Inspects SSL/TLS certificates for validity, expiration, and configuration details. This includes detailed information about the issuer, subject, and validity period of the certificates.
-
-- **HTTP Header Analysis**: Captures and analyzes HTTP headers, providing insights into security configurations and potential misconfigurations.
-
-- **Port Scanning**: Scans for open ports, identifying exposed services and potential entry points for unauthorized access. This feature helps in understanding the attack surface of the target system.
-
-- **Subdomain Discovery**: Identifies and lists subdomains that do not return 404 errors, using DNS zone methods to uncover the full scope of a domain's presence on the internet.
-
-- **Directory Traversal**: Searches for accessible directories, identifying potentially sensitive information or misconfigured access controls. This can reveal hidden administrative interfaces or unsecured directories.
-
-- **JavaScript File Enumeration**: Identifies and lists JavaScript files for further analysis. This focuses on client-side code that may reveal vulnerabilities or sensitive information, providing a pathway to identify potential security issues in web applications.
-
-- **Technology Scanner**: Analyzes the target webpage to identify the technologies used, including frameworks, libraries, and platforms. This feature provides a detailed understanding of the technological stack of the target, which is crucial for planning security assessments.
-
-- **CVE Links for Identified Technologies**: Provides links to the Common Vulnerabilities and Exposures (CVE) database for each identified technology. This helps in quickly identifying known vulnerabilities associated with the technologies in use, facilitating proactive security measures.
-
----
-## Screenshots
-
-<p align="center">
-  <img src="https://github.com/fkkarakurt/reconic/blob/main/assets/usage.png?raw=true" alt="Usage">
-</p>
-
-<p align="center">
-  <img src="https://github.com/fkkarakurt/reconic/blob/main/assets/html_output.png" alt="Output">
-  <img src="https://github.com/fkkarakurt/reconic/blob/main/assets/html_output1.png" alt="Output">
-  <img src="https://github.com/fkkarakurt/reconic/blob/main/assets/html_output2.png" alt="Output">
-</p>
-
+| Module | What it does |
+| --- | --- |
+| `headers` | HTTP headers + missing security-header analysis |
+| `dns` | A/AAAA/CNAME/MX/NS/TXT/SOA record enumeration |
+| `subdomains` | 6 passive sources + wordlist brute-force + permutations, with wildcard filtering |
+| `ports` | Async TCP scan with banner grabbing |
+| `probe` | Live-host probing (scheme, status, title, server, WAF) |
+| `tech` | Technology fingerprinting + NVD/CVE correlation |
+| `content` | Recursive directory/file discovery with soft-404 filtering and sensitive-file hunting |
+| `js` | Endpoint and secret extraction from JavaScript |
 
 ## Installation
 
-To ensure a smooth and effective setup of Reconic, follow the step-by-step instructions below. These steps will guide you through installing the necessary dependencies using `pip` and a `requirements.txt` file, preparing your environment for Reconic's operation.
-
-### Prerequisites
-
-Before proceeding with the installation, ensure you have the following prerequisites met:
-
-- Python 3.6 or newer installed on your system. Reconic is developed with compatibility for Python 3.6 and above.
-- `pip`, Python's package installer, is up-to-date. You can update `pip` using the command: `python -m pip install --upgrade pip`.
-
-### Installation Steps
-
-1. **Clone the Repository**
-
-   Begin by cloning the Reconic repository to your local machine. Open a terminal and run the following command:
-
-   ```sh
-   git clone https://github.com/fkkarakurt/reconic
-   ```
-
-2. **Navigate to the Project Directory**
-
-   Change into the cloned project's directory:
-
-   ```sh
-   cd reconic
-   ```
-
-3. **Create a Virtual Environment (Optional)**
-
-   It's recommended to create a virtual environment to isolate project dependencies. Run the following command to create a virtual environment named `venv`:
-
-   ```sh
-   python3 -m venv venv
-   ```
-
-   Activate the virtual environment:
-
-   - On Windows: `.\venv\Scripts\activate`
-   - On Unix or MacOS: `source venv/bin/activate`
-
-4. **Install Dependencies**
-
-   Reconic's dependencies are listed in the `requirements.txt` file. Install them using `pip`:
-
-   ```sh
-   pip install -r requirements.txt
-   ```
-
-   This command will automatically download and install all the necessary packages defined in the `requirements.txt` file.
-
-5. **Verify Installation**
-
-   Once the installation process is complete, you can verify that Reconic has been installed correctly by running a simple `help` command.
-
-   ```sh
-   python3 reconic.py --help
-   ```
-
-### Updating Reconic
-
-To update Reconic to the latest version, pull the latest changes from the repository and reinstall the dependencies:
+Reconic installs as a single command. Python 3.9+.
 
 ```sh
-git pull origin main
-pip install -r requirements.txt
+# with pipx (recommended — isolated, global `reconic` command)
+pipx install git+https://github.com/fkkarakurt/reconic
+
+# or with pip
+pip install git+https://github.com/fkkarakurt/reconic
+
+# or from a clone
+git clone https://github.com/fkkarakurt/reconic && cd reconic
+pip install .
 ```
 
-Ensure you're in the Reconic project directory and your virtual environment is activated when performing the update.
-
-
-## Usage/Examples
-
-To start using Reconic, you will need to specify a target URL using the `-u` or `--url` flag, along with a choice between using HTTP or HTTPS for web technology detection.
-
-1. If you want to perform the scan using HTTPS, you can use the following command:
+### Docker
 
 ```sh
-python3 reconic.py -u <target-url> --https
+docker build -t reconic .
+docker run --rm reconic -u example.com
 ```
 
-2. Alternatively, to force the scan over HTTP, use:
+## Usage
 
 ```sh
-python3 reconic.py -u <target-url> --http
+# full scan, console output
+reconic -u example.com
+
+# low-and-slow against a protected target
+reconic -u example.com --profile stealth
+
+# only discovery, machine-readable, piped into another tool
+reconic -u example.com -m subdomains,probe -o jsonl --silent
+
+# content discovery with extensions and recursion
+reconic -u example.com -m content -x php,bak,zip --depth 2
+
+# full port sweep through a proxy
+reconic -u example.com -m ports --ports all --proxy http://127.0.0.1:8080
+
+# generate a shareable HTML report
+reconic -u example.com -o html
+
+# continuous recon: show only what changed since last time
+reconic -u example.com --diff
 ```
 
-3. You will see the results neatly in tables on your command line. Also, after the scan is finished, an HTML file will be created in the `output` directory of the main folder. You can also review the same results in your web browser.
+### Profiles
+
+| Profile | Posture |
+| --- | --- |
+| `aggressive` | Loud and fast; high concurrency, no throttling |
+| `normal` | Balanced default |
+| `stealth` | Low and slow; identity rotation, hard rate limit, WAF back-off |
+
+Any profile value can be overridden per flag (`--rate`, `--jitter`,
+`--concurrency`, `--timeout`, `--proxy`, `-H/--header`, `--no-waf-adaptive`).
+
+### Output
+
+`console` (default, with risk score), `json`, `jsonl`, `csv`, and `html`.
+Status and progress always go to stderr, so `--silent` keeps stdout clean for
+piping. Write to a file with `-O/--output-file`.
+
+### Configuration file
+
+Pass a YAML file with `--config` to set any option; command-line flags still win.
+
+## Responsible use
+
+Reconic is built for **authorized** security testing: your own assets,
+engagements with written permission, and bug-bounty programs within their
+published scope. Scanning systems you are not authorized to test may be illegal.
+You are responsible for how you use it. The default profiles throttle themselves;
+please keep it that way on shared infrastructure.
+
+## Development
 
 ```sh
-./output/<target-url>.html
+pip install -e ".[dev]"
+ruff check reconic
+pytest -q
 ```
-
----
-
-> IMPORTANT!
-> Reconic was developed to assist with bug bounty and penetration testing. Do not use this for malicious purposes. For any target URL you will crawl with Reconic, make sure you have the necessary permissions. This is a crime wherever you are.
-
-
 
 ## License
 
-[![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](https://choosealicense.com/licenses/mit/)
-
+MIT — see [LICENSE](LICENSE).
