@@ -22,6 +22,7 @@ from reconic.modules import (
     inject,  # noqa: F401
     js,  # noqa: F401
     jwt,  # noqa: F401
+    mailsec,  # noqa: F401
     origin,  # noqa: F401
     paramminer,  # noqa: F401
     ports,  # noqa: F401

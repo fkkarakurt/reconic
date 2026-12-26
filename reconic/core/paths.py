@@ -134,6 +134,13 @@ def build_attack_paths(target: Target) -> list[Finding]:
             sr.data.get("note", "The server fetches an attacker-controlled URL."),
             sr.value))
 
+    for es in f_by_kind.get("email_spoofing", []):
+        if _SEV_RANK.get(es.severity, 0) >= _SEV_RANK["high"]:
+            paths.append(_path(
+                f"Email spoofing: {es.value}", es.severity,
+                es.data.get("note", "Weak email authentication allows spoofing."),
+                es.value))
+
     for hh in f_by_kind.get("host_header_injection", []):
         paths.append(_path(
             f"Host-header injection: {hh.value}", hh.severity,

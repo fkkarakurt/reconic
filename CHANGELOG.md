@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Email spoofing exposure** (`mailsec`): DNS-only SPF/DMARC posture check that
+  flags missing or permissive policies (`+all`, `p=none`, no DMARC).
 - **GraphQL schema leak via field suggestions**: when introspection is off, a
   misspelled probe detects "Did you mean" responses that still expose the schema.
 - **JWT weakness analysis** (`jwt`): collects every token the scan has seen and,

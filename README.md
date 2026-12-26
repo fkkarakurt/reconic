@@ -71,6 +71,7 @@ not promise to find every vulnerability; no tool honestly can.
 | `sqli` | SQL injection signal — error-based, quote-syntax and boolean-based |
 | `inject` | Confirmable injection signals: template injection, local file read, CRLF |
 | `hostheader` | Host-header injection (password-reset poisoning primitive) |
+| `mailsec` | Email spoofing exposure via weak/missing SPF and DMARC (DNS only) |
 | `jwt` | JWT weaknesses: forgeable default secrets and `alg:none` (offline) |
 | `ssrf` | Server-side request forgery — in-band cloud-metadata reflection + out-of-band (`--oast`) |
 | `xxe` | XML external entity on XML-speaking endpoints — in-band file read + out-of-band (`--oast`) |
