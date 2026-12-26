@@ -16,6 +16,7 @@ from reconic.modules import (
     subdomains,  # noqa: F401
     takeover,  # noqa: F401
     tech,  # noqa: F401
+    vulns,  # noqa: F401
 )
 
 __all__: list[str] = []

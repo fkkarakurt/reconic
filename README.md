@@ -44,6 +44,7 @@ Three things set it apart from the usual recon pipeline:
 | `tech` | Technology fingerprinting + NVD/CVE correlation (`--cve` for live NVD lookup) |
 | `content` | Recursive directory/file discovery with soft-404 filtering, sensitive-file hunting, and `--bypass` for 401/403 bypass testing |
 | `js` | Endpoint and secret extraction from JavaScript |
+| `vulns` | Non-destructive signals: CORS misconfig, open redirect, reflected-XSS |
 
 ## Installation
 
