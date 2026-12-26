@@ -11,6 +11,31 @@
   risk-scored picture, and does it quietly enough to survive a WAF.
 </p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.9%2B-black.svg" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/checks-ruff-black.svg" alt="Linted with ruff">
+  <img src="https://img.shields.io/badge/tests-162%20passing-black.svg" alt="162 tests passing">
+  <img src="https://img.shields.io/badge/modules-28-black.svg" alt="28 modules">
+  <img src="https://img.shields.io/badge/scans-non--destructive-black.svg" alt="Non-destructive by design">
+</p>
+
+---
+
+## 30-second tour
+
+```sh
+pipx install git+https://github.com/fkkarakurt/reconic
+reconic -u target.com --deep
+```
+
+One command crawls the surface, fingerprints the stack, mines JavaScript for
+endpoints and secrets, probes for a broad set of non-destructive vulnerability
+signals, confirms what it can, and prints a risk score plus a ranked list of
+**attack paths** — the few things actually worth your time. `--deep` turns on
+every safe heavy check (live secret verification, CVE lookup, 403-bypass, deeper
+discovery) in a single flag, so one run looks at everything Reconic can.
+
 ---
 
 Reconic is an all-in-one reconnaissance engine for bug-bounty hunters and
@@ -47,6 +72,44 @@ Reconic surfaces known-class exposures and misconfigurations with high
 confidence, and maps the input surface — endpoints, parameters, APIs — so you
 can hunt the business-logic bugs a scanner can never find on its own. It does
 not promise to find every vulnerability; no tool honestly can.
+
+## What a scan looks like
+
+A single run against [BrokenCrystals](https://brokencrystals.com) (a public,
+intentionally-vulnerable testbed) — no flags, no API keys, finished in ~22s even
+after the target's WAF kicked in:
+
+```text
+  stealth-first attack surface intelligence  v2.0.0
+
+ok headers   (16 findings, 0.8s)
+ok dns       (13 findings, 0.1s)
+ok js        (74 findings, 1.2s)
+WAF detected via block-status:403 — throttling and rotating identity.
+ok cloudstore (2 findings, 2.3s)
+ok ssrf       (2 findings, 2.6s)
+ok correlate  (28 findings, 11.4s)
+
+  exposure score  99/100   grade F
+
+  ATTACK PATHS
+  ──────────────────────────────────────────────────────────────────────
+  [critical]  SSRF — /api/file/aws?path=http://169.254.169.254/latest/meta-data/
+              Server fetched the metadata IP and returned its contents.
+  [critical]  SSRF — /api/file/digital_ocean?path=http://169.254.169.254/metadata/v1.json
+              Confirmed server-side request forgery on a second cloud surface.
+  [high]      Leaked credential (google_api_key) in client-side JavaScript
+              AIzaSyD2wIxpYCuNI0xxxxxxxxxxxxxxxxxxxxxxx
+  [high]      Public cloud bucket — neuralegion-open-bucket.s3.amazonaws.com
+              Object storage outside the WAF is publicly listable.
+  [medium]    GraphQL introspection open — /graphql
+              Full schema readable; map mutations for authz / logic testing.
+```
+
+Every line above is a confirmed signal from a single benign request — no
+exploitation, no state change. The same run also writes a self-contained
+[HTML report](assets/sample-report.html) (dark theme, score ring, expandable
+finding tables) you can hand to a client or attach to a report.
 
 ## Features
 
