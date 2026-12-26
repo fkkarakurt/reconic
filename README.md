@@ -70,6 +70,8 @@ not promise to find every vulnerability; no tool honestly can.
 | `vulns` | Non-destructive signals: CORS misconfig, open redirect, reflected XSS |
 | `sqli` | SQL injection signal — error-based, quote-syntax and boolean-based |
 | `inject` | Confirmable injection signals: template injection, local file read, CRLF |
+| `ssrf` | Server-side request forgery — in-band cloud-metadata reflection + out-of-band (`--oast`) |
+| `verifysecrets` | Confirms whether discovered API keys are live via a read-only provider call (`--verify-secrets`) |
 | `authz` | Missing access-control checks on an authenticated scan |
 | `correlate` | Verifies leaked endpoints and synthesises ranked attack paths |
 
@@ -131,6 +133,12 @@ reconic -u example.com --bearer "<jwt>"
 # anonymous scan: Tor egress + DNS over HTTPS, raw-socket scans disabled
 reconic -u example.com --anonymous
 reconic -u example.com --check-egress   # confirm the IP a target would see
+
+# confirm whether leaked API keys are actually live
+reconic -u example.com --verify-secrets
+
+# out-of-band SSRF: plant callbacks at your own collaborator
+reconic -u example.com --oast your-id.oast.live
 
 # generate a shareable HTML report
 reconic -u example.com -o html

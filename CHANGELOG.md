@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **SSRF detection** (`ssrf`): confirms server-side request forgery in-band when a
+  URL-like parameter makes the server fetch and reflect the cloud metadata
+  service, and plants per-parameter out-of-band callbacks with `--oast` for blind
+  SSRF.
+- **Live credential verification** (`--verify-secrets`): each discovered API key
+  gets one read-only call to its own provider; keys that authenticate are
+  re-reported as verified/critical, rejected keys are marked dead.
 - **Operator anonymity**: `--tor` routes HTTP through Tor, `--doh` resolves names
   over HTTPS (no system-resolver leak), and `--anonymous` combines both and
   disables raw-socket scans that would expose the real IP. `--check-egress`
