@@ -82,6 +82,40 @@ async def test_cors_clean_is_not_flagged():
     assert t.of_kind("cors_misconfig") == []
 
 
+class SelectiveCorsFake:
+    """Reflects only origins matching a predicate (models a weak validator)."""
+
+    def __init__(self, predicate, credentials=True):
+        self.predicate, self.credentials = predicate, credentials
+
+    async def get(self, url, headers=None, **kw):
+        origin = (headers or {}).get("Origin", "")
+        acao = origin if self.predicate(origin) else "https://example.com"
+        h = {"access-control-allow-origin": acao}
+        if self.credentials and acao == origin:
+            h["access-control-allow-credentials"] = "true"
+        return _resp(headers=h)
+
+
+@pytest.mark.asyncio
+async def test_cors_null_origin_reflected():
+    t = Target(domain="example.com")
+    await _mod()._cors(SelectiveCorsFake(lambda o: o == "null"), t,
+                       "https://example.com")
+    f = t.of_kind("cors_misconfig")
+    assert f and f[0].severity == "high" and "null" in f[0].data["note"]
+
+
+@pytest.mark.asyncio
+async def test_cors_suffix_bypass_reflected():
+    t = Target(domain="example.com")
+    # validator naively accepts anything containing the domain
+    await _mod()._cors(SelectiveCorsFake(lambda o: "example.com" in o), t,
+                       "https://example.com")
+    f = t.of_kind("cors_misconfig")
+    assert f and f[0].severity == "high"
+
+
 class RedirectFake:
     async def get(self, url, follow_redirects=True, **kw):
         return _resp(status=302, headers={"location": "https://reconic-canary.example/"})

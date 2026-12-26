@@ -116,6 +116,12 @@ def build_attack_paths(target: Target) -> list[Finding]:
             f"A {sq.data.get('database', 'SQL')} error is triggered via the "
             f"'{sq.data.get('parameter', '?')}' parameter.", sq.value))
 
+    for dc in f_by_kind.get("dependency_confusion", []):
+        paths.append(_path(
+            f"Dependency confusion: {dc.value}", dc.severity,
+            "An exposed manifest names a package not on the public registry — "
+            "claimable for a supply-chain attack.", dc.value))
+
     for sr in f_by_kind.get("ssrf", []):
         paths.append(_path(
             f"SSRF: {sr.value}", sr.severity,

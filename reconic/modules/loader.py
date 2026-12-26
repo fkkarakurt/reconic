@@ -15,6 +15,7 @@ from reconic.modules import (
     correlate,  # noqa: F401
     crawl,  # noqa: F401
     debugleak,  # noqa: F401
+    depconfusion,  # noqa: F401
     dns,  # noqa: F401
     headers,  # noqa: F401
     inject,  # noqa: F401

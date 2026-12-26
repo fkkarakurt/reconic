@@ -28,6 +28,7 @@ from reconic.modules.base import Module
 
 # A clearly external marker host; a redirect/reflection to this is unambiguous.
 _EVIL_HOST = "reconic-canary.example"
+_SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 _REDIRECT_PARAMS = ["url", "next", "redirect", "redir", "return", "returnUrl",
                     "returnTo", "dest", "destination", "continue", "r", "u", "to"]
 _MAX_HOSTS = 20
@@ -84,22 +85,40 @@ class VulnsModule(Module):
         await self._reflection(transport, target, target.base_url)
 
     async def _cors(self, transport: Transport, target: Target, url: str) -> None:
-        origin = f"https://{_EVIL_HOST}"
-        resp = await transport.get(url, headers={"Origin": origin})
-        if resp is None:
+        # Each probe is an attacker-controllable Origin. If any is reflected into
+        # Access-Control-Allow-Origin — especially with credentials — a malicious
+        # page can read authenticated responses (account takeover).
+        arbitrary = f"https://{_EVIL_HOST}"
+        probes = [
+            (arbitrary, "reflects an arbitrary Origin"),
+            ("null", "reflects the 'null' Origin (exploitable from a sandboxed iframe)"),
+            # Weak validation that only checks the domain is a substring/suffix.
+            (f"https://{target.domain}.{_EVIL_HOST}",
+             "reflects a look-alike Origin (broken suffix validation)"),
+        ]
+        best: tuple[int, str, str, str] | None = None
+        for origin, desc in probes:
+            resp = await transport.get(url, headers={"Origin": origin})
+            if resp is None:
+                continue
+            acao = resp.headers.get("access-control-allow-origin", "")
+            acac = resp.headers.get("access-control-allow-credentials", "").lower()
+            if acao == origin:
+                sev = "high" if acac == "true" else "medium"
+                note = desc + (" with credentials" if acac == "true" else "")
+            elif acao == "*" and best is None:
+                sev, note, acac = "low", "wildcard Access-Control-Allow-Origin", acac
+            else:
+                continue
+            rank = _SEV_RANK.get(sev, 0)
+            if best is None or rank > best[0]:
+                best = (rank, sev, note, f"{acao}|{acac or 'false'}")
+        if best is None:
             return
-        acao = resp.headers.get("access-control-allow-origin", "")
-        acac = resp.headers.get("access-control-allow-credentials", "").lower()
-        if acao == origin:
-            sev = "high" if acac == "true" else "medium"
-            note = "reflects arbitrary Origin" + (" with credentials" if acac == "true" else "")
-        elif acao == "*":
-            sev = "low"
-            note = "wildcard Access-Control-Allow-Origin"
-        else:
-            return
+        _, sev, note, meta = best
+        acao, acac = meta.split("|", 1)
         target.add(Finding(module=self.name, kind="cors_misconfig", value=url,
-                           data={"acao": acao, "credentials": acac or "false", "note": note},
+                           data={"acao": acao, "credentials": acac, "note": note},
                            severity=sev))
 
     async def _reflection_url(self, transport: Transport, target: Target, url: str) -> None:
