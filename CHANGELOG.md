@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **JWT weakness analysis** (`jwt`): collects every token the scan has seen and,
+  entirely offline, recovers HS* secrets that are well-known defaults (forgeable
+  tokens) and flags `alg:none`.
+- **Host-header injection** (`hostheader`): flags when an attacker-controlled Host
+  or X-Forwarded-Host is reflected into a redirect or absolute URL.
 - **XXE detection** (`xxe`): targets XML-speaking endpoints and confirms external
   entity injection in-band via a benign file read, with an out-of-band variant
   under `--oast`.
