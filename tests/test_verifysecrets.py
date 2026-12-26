@@ -77,7 +77,8 @@ async def test_module_noop_without_flag():
 def test_verifiable_set_sane():
     assert "google_api_key" in VERIFIABLE
     assert "aws_access_key" not in VERIFIABLE  # no safe read-only probe
-    for k in ("gitlab_pat", "npm_token", "mailgun_key"):
+    for k in ("gitlab_pat", "npm_token", "mailgun_key", "digitalocean_token",
+              "figma_token", "dropbox_token", "newrelic_key", "github_fine_pat"):
         assert k in VERIFIABLE
 
 
@@ -104,3 +105,20 @@ def test_new_secret_patterns_match():
     assert re.search(pats["gitlab_pat"], "x glpat-" + "abcdef1234567890ABCD y")
     assert re.search(pats["npm_token"], "npm_" + "a" * 36)
     assert re.search(pats["sendgrid_key"], "SG." + "a" * 22 + "." + "b" * 43)
+    assert re.search(pats["digitalocean_token"], "dop_v1_" + "a" * 64)
+    assert re.search(pats["figma_token"], "figd_" + "A" * 45)
+    assert re.search(pats["github_fine_pat"], "github_pat_" + "A" * 82)
+
+
+@pytest.mark.asyncio
+async def test_check_single_token_providers():
+    class Fake:
+        async def request(self, method, url, headers=None, **kw):
+            ok = (("api.digitalocean.com" in url and headers.get("Authorization"))
+                  or ("api.figma.com" in url and headers.get("X-Figma-Token"))
+                  or ("newrelic.com" in url and headers.get("X-Api-Key")))
+            return SimpleNamespace(status=200 if ok else 401, headers={}, text="")
+    f = Fake()
+    assert await _check(f, "digitalocean_token", "dop_v1_x") is True
+    assert await _check(f, "figma_token", "figd_x") is True
+    assert await _check(f, "newrelic_key", "NRAK-x") is True

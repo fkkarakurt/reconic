@@ -89,6 +89,37 @@ async def _check(transport: Transport, kind: str, secret: str) -> bool | None:
                 "GET", "https://api.mailgun.net/v3/domains",
                 auth=("api", secret))
             return None if r is None else r.status == 200
+
+        if kind == "digitalocean_token":
+            r = await transport.request(
+                "GET", "https://api.digitalocean.com/v2/account",
+                headers={"Authorization": f"Bearer {secret}"})
+            return None if r is None else r.status == 200
+
+        if kind == "figma_token":
+            r = await transport.request(
+                "GET", "https://api.figma.com/v1/me",
+                headers={"X-Figma-Token": secret})
+            return None if r is None else r.status == 200
+
+        if kind == "dropbox_token":
+            r = await transport.request(
+                "POST", "https://api.dropboxapi.com/2/users/get_current_account",
+                headers={"Authorization": f"Bearer {secret}"})
+            return None if r is None else r.status == 200
+
+        if kind == "newrelic_key":
+            r = await transport.request(
+                "GET", "https://api.newrelic.com/v2/applications.json",
+                headers={"X-Api-Key": secret})
+            return None if r is None else r.status == 200
+
+        if kind == "github_fine_pat":
+            r = await transport.request(
+                "GET", "https://api.github.com/user",
+                headers={"Authorization": f"Bearer {secret}",
+                         "Accept": "application/vnd.github+json"})
+            return None if r is None else r.status == 200
     except Exception:
         return None
     return None  # unknown type: no safe read-only probe
@@ -97,7 +128,9 @@ async def _check(transport: Transport, kind: str, secret: str) -> bool | None:
 # Secret kinds we know how to validate read-only.
 VERIFIABLE = frozenset({"google_api_key", "github_token", "slack_token",
                         "stripe_live_key", "sendgrid_key", "gitlab_pat",
-                        "npm_token", "mailgun_key"})
+                        "npm_token", "mailgun_key", "digitalocean_token",
+                        "figma_token", "dropbox_token", "newrelic_key",
+                        "github_fine_pat"})
 
 
 @register
