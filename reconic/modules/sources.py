@@ -149,6 +149,81 @@ async def from_urlscan(transport: Transport, domain: str) -> set[str]:
     return _clean(hosts, domain)
 
 
+async def from_commoncrawl(transport: Transport, domain: str) -> set[str]:
+    # Resolve the newest Common Crawl index dynamically (ids rotate), then pull
+    # every captured URL under the domain. Large and keyless.
+    info = await transport.get("https://index.commoncrawl.org/collinfo.json", timeout=20.0)
+    if not info or info.status != 200:
+        return set()
+    try:
+        collections = json.loads(info.text)
+        cdx_api = collections[0]["cdx-api"]
+    except (ValueError, IndexError, KeyError, TypeError):
+        return set()
+    resp = await transport.get(
+        cdx_api,
+        params={"url": f"*.{domain}", "output": "json", "fl": "url", "limit": "10000"},
+        timeout=40.0,
+    )
+    if not resp or resp.status != 200:
+        return set()
+    hosts: set[str] = set()
+    for line in resp.text.splitlines():
+        m = re.search(r"https?://([^/:]+)", line)
+        if m:
+            hosts.add(m.group(1))
+    return _clean(hosts, domain)
+
+
+# ---------------------------------------------------------------------------
+# Keyed sources: used only when an API key is configured; absent a key they are
+# skipped entirely. Keyless discovery above is designed to stand on its own, so
+# these are an optional boost, never a requirement.
+# ---------------------------------------------------------------------------
+KeyedSource = Callable[[Transport, str, str], Awaitable[set[str]]]
+
+
+async def from_securitytrails(transport: Transport, domain: str, key: str) -> set[str]:
+    resp = await transport.get(
+        f"https://api.securitytrails.com/v1/domain/{domain}/subdomains",
+        headers={"APIKEY": key}, params={"children_only": "false"},
+    )
+    if not resp or resp.status != 200:
+        return set()
+    try:
+        subs = json.loads(resp.text).get("subdomains", [])
+    except ValueError:
+        return set()
+    return _clean([f"{s}.{domain}" for s in subs], domain)
+
+
+async def from_virustotal(transport: Transport, domain: str, key: str) -> set[str]:
+    resp = await transport.get(
+        f"https://www.virustotal.com/api/v3/domains/{domain}/subdomains",
+        headers={"x-apikey": key}, params={"limit": "1000"},
+    )
+    if not resp or resp.status != 200:
+        return set()
+    try:
+        data = json.loads(resp.text).get("data", [])
+    except ValueError:
+        return set()
+    return _clean([item.get("id", "") for item in data], domain)
+
+
+async def from_shodan(transport: Transport, domain: str, key: str) -> set[str]:
+    resp = await transport.get(
+        f"https://api.shodan.io/dns/domain/{domain}", params={"key": key}
+    )
+    if not resp or resp.status != 200:
+        return set()
+    try:
+        subs = json.loads(resp.text).get("subdomains", [])
+    except ValueError:
+        return set()
+    return _clean([f"{s}.{domain}" for s in subs], domain)
+
+
 SOURCES: dict[str, Source] = {
     "crtsh": from_crtsh,
     "hackertarget": from_hackertarget,
@@ -156,4 +231,12 @@ SOURCES: dict[str, Source] = {
     "rapiddns": from_rapiddns,
     "wayback": from_wayback,
     "urlscan": from_urlscan,
+    "commoncrawl": from_commoncrawl,
+}
+
+# name -> (environment variable, fetcher). Also readable from config `api_keys`.
+KEYED_SOURCES: dict[str, tuple[str, KeyedSource]] = {
+    "securitytrails": ("RECONIC_SECURITYTRAILS_KEY", from_securitytrails),
+    "virustotal": ("RECONIC_VIRUSTOTAL_KEY", from_virustotal),
+    "shodan": ("RECONIC_SHODAN_KEY", from_shodan),
 }

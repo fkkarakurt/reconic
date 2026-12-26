@@ -17,13 +17,14 @@ resolve are reported, each tagged with how it was found and its IPs.
 from __future__ import annotations
 
 import asyncio
+import os
 
 from reconic.core.model import Finding, Target
 from reconic.core.resolver import Resolver
 from reconic.core.transport import Transport
 from reconic.modules import register
 from reconic.modules.base import Module
-from reconic.modules.sources import SOURCES
+from reconic.modules.sources import KEYED_SOURCES, SOURCES
 from reconic.paths import data_file
 
 # Small, high-signal mutation set applied to discovered labels.
@@ -66,6 +67,21 @@ class SubdomainsModule(Module):
             if isinstance(result, set):
                 for host in result:
                     candidates.setdefault(host, f"passive:{src_name}")
+
+        # 1b. keyed sources — only when an API key is present (env or config).
+        #     Keyless discovery above stands on its own; these are a bonus.
+        for name, (env_var, fn) in KEYED_SOURCES.items():
+            key = os.getenv(env_var) or self.settings.api_keys.get(name)
+            if not key:
+                continue
+            try:
+                result = await asyncio.wait_for(
+                    fn(transport, domain, key), timeout=_PASSIVE_BUDGET
+                )
+            except Exception:
+                continue
+            for host in result:
+                candidates.setdefault(host, f"api:{name}")
 
         # 2. brute-force from wordlist
         for label in self._wordlist():

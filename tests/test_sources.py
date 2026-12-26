@@ -71,6 +71,31 @@ async def test_non_200_returns_empty():
     assert got == set()
 
 
+@pytest.mark.asyncio
+async def test_securitytrails_prefixes_domain():
+    payload = json.dumps({"subdomains": ["api", "www"]})
+    got = await sources.from_securitytrails(FakeTransport(payload), DOMAIN, "k")
+    assert got == {"api.example.com", "www.example.com"}
+
+
+@pytest.mark.asyncio
+async def test_virustotal_reads_data_ids():
+    payload = json.dumps({"data": [{"id": "a.example.com"}, {"id": "b.example.com"}]})
+    got = await sources.from_virustotal(FakeTransport(payload), DOMAIN, "k")
+    assert got == {"a.example.com", "b.example.com"}
+
+
+@pytest.mark.asyncio
+async def test_shodan_prefixes_domain():
+    payload = json.dumps({"subdomains": ["mail", "vpn"]})
+    got = await sources.from_shodan(FakeTransport(payload), DOMAIN, "k")
+    assert got == {"mail.example.com", "vpn.example.com"}
+
+
+def test_keyed_sources_are_registered():
+    assert {"securitytrails", "virustotal", "shodan"} <= set(sources.KEYED_SOURCES)
+
+
 def test_clean_scopes_and_normalises():
     raw = ["A.EXAMPLE.COM", "*.example.com", " b.example.com ", "evil.com", "example.com"]
     assert sources._clean(raw, DOMAIN) == {"a.example.com", "example.com", "b.example.com"}

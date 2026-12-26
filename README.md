@@ -40,6 +40,7 @@ Three things set it apart from the usual recon pipeline:
 | `subdomains` | 6 passive sources + wordlist brute-force + permutations, with wildcard filtering |
 | `ports` | Async TCP scan with banner grabbing |
 | `probe` | Live-host probing (scheme, status, title, server, WAF) |
+| `takeover` | Subdomain takeover detection via dangling-CNAME fingerprints |
 | `tech` | Technology fingerprinting + NVD/CVE correlation (`--cve` for live NVD lookup) |
 | `content` | Recursive directory/file discovery with soft-404 filtering, sensitive-file hunting, and `--bypass` for 401/403 bypass testing |
 | `js` | Endpoint and secret extraction from JavaScript |
@@ -114,6 +115,23 @@ Any profile value can be overridden per flag (`--rate`, `--jitter`,
 `console` (default, with risk score), `json`, `jsonl`, `csv`, and `html`.
 Status and progress always go to stderr, so `--silent` keeps stdout clean for
 piping. Write to a file with `-O/--output-file`.
+
+### API keys are optional
+
+Reconic's discovery is built to be powerful **without any API keys** — seven
+keyless passive sources (crt.sh, certspotter, hackertarget, rapiddns, Wayback,
+urlscan, Common Crawl) plus brute-force, permutations and DNS validation already
+cover what paid providers do. If you *do* have keys, drop them in and they are
+used as an extra boost; without them nothing is lost.
+
+```sh
+export RECONIC_SECURITYTRAILS_KEY=...   # optional
+export RECONIC_VIRUSTOTAL_KEY=...       # optional
+export RECONIC_SHODAN_KEY=...           # optional
+```
+
+Keys can also be set under `api_keys:` in the config file. Environment variables
+take precedence.
 
 ### Configuration file
 
