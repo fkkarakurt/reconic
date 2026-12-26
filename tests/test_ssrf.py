@@ -6,6 +6,7 @@ from reconic.config import build_settings
 from reconic.core.model import Finding, Target
 from reconic.modules.ssrf import (
     SsrfModule,
+    metadata_match,
     metadata_reflected,
     url_like_params,
 )
@@ -18,6 +19,15 @@ def test_metadata_reflected():
     assert metadata_reflected("ami-id only") is False       # one marker
     assert metadata_reflected("") is False
     assert metadata_reflected("normal page about instance-id of a product") is False
+
+
+def test_metadata_match_multi_cloud():
+    assert metadata_match(_META_BODY) == "AWS"
+    do_body = '{"droplet_id":1,"interfaces":{},"floating_ip":{},"region":"nyc"}'
+    assert metadata_match(do_body) == "DigitalOcean"
+    alibaba = "instance-id\nimage-id\nregion-id\nzone-id\n"
+    assert metadata_match(alibaba) == "Alibaba"
+    assert metadata_match("just a normal page") is None
 
 
 def test_url_like_params():
@@ -55,6 +65,21 @@ async def test_detects_inband_metadata_ssrf():
 class NoSsrfFake:
     async def get(self, url, **kw):
         return SimpleNamespace(status=200, headers={}, text="normal page")
+
+
+class StaticMetadataFake:
+    """Returns metadata-looking text for ANY path, including a benign control —
+    models an endpoint echoing static sample content, which must NOT be flagged."""
+
+    async def get(self, url, **kw):
+        return SimpleNamespace(status=200, headers={}, text=_META_BODY)
+
+
+@pytest.mark.asyncio
+async def test_static_metadata_content_is_not_flagged():
+    t = _target_with_url_param()
+    await SsrfModule(build_settings("normal")).run(t, StaticMetadataFake())
+    assert t.of_kind("ssrf") == []  # control request also matches -> suppressed
 
 
 @pytest.mark.asyncio

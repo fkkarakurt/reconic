@@ -35,24 +35,43 @@ _URL_PARAMS = frozenset({
 })
 
 # AWS IMDSv1 is reachable with a bare GET and its listing is unmistakable.
-_METADATA_URL = "http://169.254.169.254/latest/meta-data/"
-# Signatures of the AWS metadata index — several together make a false match
-# effectively impossible.
-_METADATA_SIGNS = (
-    "ami-id", "instance-id", "instance-type", "local-ipv4", "public-ipv4",
-    "hostname", "iam/", "public-keys/", "reservation-id", "security-groups",
-    "mac", "placement/",
+# Cloud metadata endpoints reachable with a bare GET (no special header), each
+# with an index whose markers are unmistakable together. GCP/Azure need a
+# request header a URL-parameter SSRF cannot set, so they are intentionally
+# omitted to avoid false negatives being mistaken for confirmation.
+_METADATA_PROBES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("AWS", "http://169.254.169.254/latest/meta-data/",
+     ("ami-id", "instance-id", "instance-type", "local-ipv4", "public-ipv4",
+      "hostname", "iam/", "public-keys/", "reservation-id", "security-groups",
+      "mac", "placement/")),
+    ("DigitalOcean", "http://169.254.169.254/metadata/v1.json",
+     ("droplet_id", "interfaces", "floating_ip", "region", "public_keys",
+      "dns", "features")),
+    ("Alibaba", "http://100.100.100.200/latest/meta-data/",
+     ("instance-id", "image-id", "region-id", "zone-id", "private-ipv4",
+      "vpc-id", "mac")),
+    ("Oracle", "http://169.254.169.254/opc/v1/instance/",
+     ("availabilityDomain", "compartmentId", "displayName", "ociAdName",
+      "shape", "canonicalRegionName")),
 )
 _MAX_URLS = 20
 _MIN_SIGNS = 3  # how many metadata markers must appear to confirm
 
 
-def metadata_reflected(body: str) -> bool:
-    """True when a response looks like the AWS metadata index was fetched."""
+def metadata_match(body: str) -> str | None:
+    """Return the cloud whose metadata index this body reflects, or None."""
     if not body or len(body) > 20000:
-        return False
+        return None
     low = body.lower()
-    return sum(1 for s in _METADATA_SIGNS if s in low) >= _MIN_SIGNS
+    for cloud, _url, signs in _METADATA_PROBES:
+        if sum(1 for s in signs if s.lower() in low) >= _MIN_SIGNS:
+            return cloud
+    return None
+
+
+def metadata_reflected(body: str) -> bool:
+    """Backwards-compatible boolean form of :func:`metadata_match`."""
+    return metadata_match(body) is not None
 
 
 def url_like_params(url: str) -> list[str]:
@@ -89,14 +108,32 @@ class SsrfModule(Module):
 
         for url, name in candidates:
             # --- in-band: cloud metadata reflection (self-confirming) ---
-            resp = await transport.get(_set_param(url, name, _METADATA_URL))
-            if resp is not None and metadata_reflected(getattr(resp, "text", "") or ""):
+            hit = False
+            for _cloud, meta_url, _signs in _METADATA_PROBES:
+                probe_url = _set_param(url, name, meta_url)
+                resp = await transport.get(probe_url)
+                cloud_hit = metadata_match(getattr(resp, "text", "") or "") \
+                    if resp is not None else None
+                if not cloud_hit:
+                    continue
+                # Control: if a benign URL in the same parameter yields the same
+                # metadata markers, the response is static content, not a fetch —
+                # do not report it.
+                baseline = await transport.get(
+                    _set_param(url, name, "http://reconic-ctrl.example/"))
+                if baseline is not None and \
+                        metadata_match(getattr(baseline, "text", "") or ""):
+                    continue
                 target.add(Finding(
-                    module=self.name, kind="ssrf", value=_set_param(url, name, _METADATA_URL),
-                    data={"param": name, "evidence": "cloud metadata reflected",
-                          "note": "Server fetched 169.254.169.254 and returned its "
-                                  "contents — confirmed SSRF."},
+                    module=self.name, kind="ssrf", value=probe_url,
+                    data={"param": name,
+                          "evidence": f"{cloud_hit} cloud metadata reflected",
+                          "note": f"Server fetched {urlparse(meta_url).netloc} "
+                                  "and returned its contents — confirmed SSRF."},
                     severity="critical"))
+                hit = True
+                break
+            if hit:
                 continue  # already proven for this param
 
             # --- out-of-band: plant a unique collaborator host ---
