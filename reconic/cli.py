@@ -98,6 +98,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     perf.add_argument("--wordlist", help="wordlist path for discovery modules")
 
+    parser.add_argument(
+        "--verify-secrets", action="store_true",
+        help="validate discovered API keys with a read-only call to each provider")
+
     authg = parser.add_argument_group("authentication")
     authg.add_argument("--cookie", metavar="C",
                        help="session cookie sent on every request (authenticated scan)")
@@ -160,6 +164,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         settings.bypass = True
     if args.cve:
         settings.cve_lookup = True
+    if getattr(args, "verify_secrets", False):
+        settings.verify_secrets = True
 
     # Explicit perf/stealth flags override the profile.
     for attr in ("concurrency", "timeout", "retries", "rate", "jitter"):

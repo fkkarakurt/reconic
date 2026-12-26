@@ -60,6 +60,9 @@ class Settings:
     # --- tech / cve ---
     cve_lookup: bool = False        # query NVD live for identified technologies
 
+    # --- secret verification ---
+    verify_secrets: bool = False    # validate found keys read-only against providers
+
     # --- optional api keys (name -> key); env vars override; keyless works without ---
     api_keys: dict[str, str] = field(default_factory=dict)
 

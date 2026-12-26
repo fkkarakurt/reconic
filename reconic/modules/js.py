@@ -98,7 +98,7 @@ class JsModule(Module):
                         module=self.name,
                         kind="secret",
                         value=f"{kind}: {value}",
-                        data={"type": kind},
+                        data={"type": kind, "secret": value},
                         severity=severity,
                     )
                 )

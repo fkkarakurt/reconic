@@ -32,7 +32,17 @@ def build_attack_paths(target: Target) -> list[Finding]:
         f_by_kind.setdefault(f.kind, []).append(f)
 
     # --- direct high-signal findings promoted to paths ---
+    for s in f_by_kind.get("secret_verified", []):
+        paths.append(_path(
+            f"LIVE credential ({s.data.get('type', 'secret')})", s.severity,
+            "A credential is exposed AND confirmed live against its provider.",
+            s.value))
+
+    verified_secrets = {s.value.split(": ", 1)[-1]
+                        for s in f_by_kind.get("secret_verified", [])}
     for s in f_by_kind.get("secret", []):
+        if s.data.get("secret") in verified_secrets:
+            continue  # already promoted as a verified live credential
         paths.append(_path(
             f"Leaked credential ({s.data.get('type', 'secret')})", s.severity,
             "A credential is exposed in client-side code; validate and report it.",
