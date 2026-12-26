@@ -84,6 +84,10 @@ _RULES: list[tuple[str, str, str]] = [
     ("jQuery", "body", r"jquery[.-]([\d.]+)(?:\.min)?\.js"),
     ("Next.js", "body", r"/_next/static/"),
     ("Nuxt.js", "body", r"__nuxt|/_nuxt/"),
+    ("Astro", "body", r"/_astro/"),
+    ("Gatsby", "body", r"/___gatsby|/page-data/"),
+    ("Hugo", "meta-generator", r"hugo\s*([\d.]+)?"),
+    ("Eleventy", "meta-generator", r"eleventy\s*v?([\d.]+)?"),
     # --- CDN / infra markers ---
     ("Cloudflare", "header:server", r"cloudflare"),
     ("Varnish", "header:via", r"varnish"),
