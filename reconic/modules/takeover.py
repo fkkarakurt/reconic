@@ -55,7 +55,61 @@ _FINGERPRINTS: list[dict] = [
     {"service": "Webflow", "cname": ["proxy-ssl.webflow.com", "webflow.io"],
      "fp": "The page you are looking for doesn't exist or has been moved",
      "severity": "medium"},
+    {"service": "Vercel", "cname": ["vercel-dns.com", "vercel.app", "zeit.co"],
+     "fp": "The deployment could not be found on Vercel", "severity": "high"},
+    {"service": "Netlify", "cname": ["netlify.app", "netlify.com"],
+     "fp": "Not found - Request ID", "severity": "medium"},
+    {"service": "Ngrok", "cname": ["ngrok.io"],
+     "fp": "not found", "severity": "high"},
+    {"service": "Gemfury", "cname": ["furyns.com"],
+     "fp": "404: This page could not be found", "severity": "high"},
+    {"service": "Help Scout", "cname": ["helpscoutdocs.com"],
+     "fp": "No settings were found for this company", "severity": "high"},
+    {"service": "Intercom", "cname": ["custom.intercom.help"],
+     "fp": "Uh oh. That page doesn't exist", "severity": "high"},
+    {"service": "JetBrains", "cname": ["myjetbrains.com"],
+     "fp": "is not a registered InCloud YouTrack", "severity": "high"},
+    {"service": "LaunchRock", "cname": ["launchrock.com"],
+     "fp": "It looks like you may have taken a wrong turn somewhere",
+     "severity": "medium"},
+    {"service": "Strikingly", "cname": ["s.strikinglydns.com"],
+     "fp": "But if you're looking to build your own website", "severity": "medium"},
+    {"service": "Teamwork", "cname": ["teamwork.com"],
+     "fp": "Oops - We didn't find your site", "severity": "high"},
+    {"service": "UserVoice", "cname": ["uservoice.com"],
+     "fp": "This UserVoice subdomain is currently available", "severity": "high"},
+    {"service": "Agile CRM", "cname": ["agilecrm.com"],
+     "fp": "Sorry, this page is no longer available", "severity": "medium"},
+    {"service": "Big Cartel", "cname": ["bigcartel.com"],
+     "fp": "Oops! We couldn", "severity": "medium"},
+    {"service": "Canny", "cname": ["canny.io"],
+     "fp": "Company Not Found", "severity": "high"},
+    {"service": "GetResponse", "cname": ["gr8.com"],
+     "fp": "With GetResponse Landing Pages, lead generation has never been easier",
+     "severity": "medium"},
+    {"service": "Help Juice", "cname": ["helpjuice.com"],
+     "fp": "We could not find what you're looking for", "severity": "medium"},
+    {"service": "Instapage", "cname": ["pageserve.co", "secure.instapage.com"],
+     "fp": "You've Discovered A Missing Link", "severity": "medium"},
+    {"service": "Short.io", "cname": ["cname.short.io"],
+     "fp": "Link does not exist", "severity": "high"},
+    {"service": "Anima", "cname": ["animaapp.io"],
+     "fp": "If this is your website and you've just created it", "severity": "medium"},
+    {"service": "Kinsta", "cname": ["kinsta.cloud"],
+     "fp": "No Site For Domain", "severity": "high"},
 ]
+
+# Provider apexes where a CNAME pointing at a target that no longer resolves
+# (NXDOMAIN) is itself strong evidence of a dangling, claimable record — even
+# when the service serves no recognisable body.
+_DANGLING_PROVIDERS = (
+    "s3.amazonaws.com", "github.io", "herokuapp.com", "herokudns.com",
+    "myshopify.com", "fastly.net", "surge.sh", "bitbucket.io", "ghost.io",
+    "pantheonsite.io", "azurewebsites.net", "cloudapp.azure.com",
+    "trafficmanager.net", "readme.io", "webflow.io", "vercel-dns.com",
+    "netlify.app", "ngrok.io", "furyns.com", "helpscoutdocs.com",
+    "myjetbrains.com", "launchrock.com", "cloudfront.net", "wpengine.com",
+)
 
 
 @register
@@ -82,6 +136,22 @@ class TakeoverModule(Module):
                      target: Target, host: str) -> None:
         cnames = await resolver.resolve(host, "CNAME")
         cname_blob = " ".join(cnames).lower()
+
+        # Dangling CNAME: the record points at a known provider whose target no
+        # longer resolves. This is checked first because the HTTP fetch below
+        # would fail outright in exactly this case.
+        provider = next((p for p in _DANGLING_PROVIDERS if p in cname_blob), None)
+        if provider and cnames:
+            target_resolves = await resolver.resolve(cnames[-1], "A")
+            if not target_resolves:
+                target.add(Finding(
+                    module=self.name, kind="subdomain_takeover", value=host,
+                    data={"service": provider, "cname": cnames[-1],
+                          "note": "Dangling CNAME: points at a known service whose "
+                                  "target no longer resolves (NXDOMAIN) — likely "
+                                  "claimable. Verify before reporting."},
+                    severity="high"))
+                return
 
         resp = await transport.get(f"https://{host}")
         if resp is None:
