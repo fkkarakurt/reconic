@@ -36,13 +36,31 @@ class StoreFake:
 
 
 @pytest.mark.asyncio
-async def test_public_bucket_reported_high():
+async def test_guessed_public_bucket_reported_medium():
+    # A guessed (not referenced) but publicly listable bucket: medium, with an
+    # ownership caveat, because the name only matches the target.
     t = Target(domain="example.com")
     url = "https://example.s3.amazonaws.com/"
     await CloudStoreModule(build_settings("normal")).run(t, StoreFake(url))
     hits = [f for f in t.of_kind("cloud_bucket") if f.data["state"] == "public"]
-    assert hits and hits[0].severity == "high"
+    assert hits and hits[0].severity == "medium"
     assert hits[0].data["bucket"] == "example"
+    assert hits[0].data["referenced"] is False
+
+
+class PrivateGuessFake:
+    """Every guessed bucket exists but denies listing (403)."""
+
+    async def get(self, url, **kw):
+        return SimpleNamespace(status=403, text="<Error><Code>AccessDenied</Code>")
+
+
+@pytest.mark.asyncio
+async def test_guessed_private_bucket_is_not_reported():
+    # Guessed name + listing denied = likely someone else's bucket -> no finding.
+    t = Target(domain="example.com")
+    await CloudStoreModule(build_settings("normal")).run(t, PrivateGuessFake())
+    assert t.of_kind("cloud_bucket") == []
 
 
 @pytest.mark.asyncio

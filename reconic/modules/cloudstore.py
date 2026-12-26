@@ -107,14 +107,21 @@ class CloudStoreModule(Module):
             if not res:
                 continue
             name, store, url, verdict, was_referenced = res
-            if verdict == "public":
-                severity = "high"
-                note = f"Publicly listable {store} bucket — contents are exposed."
+            # A guessed name that merely *exists* (listing denied) is not reliably
+            # the target's — common names collide with unrelated owners — so only
+            # report a guessed bucket when it is publicly listable. Buckets the
+            # site itself references are certainly the target's, reported either way.
+            if was_referenced:
+                severity = "high" if verdict == "public" else "low"
+                note = (f"Publicly listable {store} bucket referenced by the site "
+                        "— contents are exposed." if verdict == "public"
+                        else f"{store} bucket referenced by the site (listing denied).")
+            elif verdict == "public":
+                severity = "medium"
+                note = (f"Publicly listable {store} bucket matching the target's "
+                        "name — verify ownership, then review contents.")
             else:
-                # An existing private bucket is still a confirmed asset; one the
-                # site itself references is a certain target-owned asset.
-                severity = "low" if was_referenced else "info"
-                note = f"{store} bucket exists (listing denied)."
+                continue  # guessed + private: too weak, skip to avoid misattribution
             target.add(Finding(
                 module=self.name, kind="cloud_bucket", value=url,
                 data={"bucket": name, "store": store, "state": verdict,

@@ -4,7 +4,48 @@ import pytest
 
 from reconic.config import build_settings
 from reconic.core.model import Finding, Target
-from reconic.modules.sqli import SqliModule, boolean_verdict, sql_error
+from reconic.modules.sqli import (
+    SqliModule,
+    boolean_verdict,
+    quote_diff_verdict,
+    sql_error,
+)
+
+
+def test_quote_diff_status_signal():
+    # lone quote -> 500, doubled quote -> 200: injection
+    assert quote_diff_verdict(200, "ok", 500, "err", 200, "ok") is True
+    # everything 200: no signal
+    assert quote_diff_verdict(200, "ok", 200, "ok", 200, "ok") is False
+
+
+def test_quote_diff_body_signal():
+    page = "catalog listing of products " * 50
+    broken = "stack trace oops " * 10
+    assert quote_diff_verdict(200, page, 200, broken, 200, page) is True
+    assert quote_diff_verdict(200, page, 200, page, 200, page) is False
+
+
+class QuoteDiffFake:
+    """No DB error string; a lone quote 500s, a doubled quote is fine."""
+
+    async def get(self, url, **kw):
+        if "%27%27" in url:            # doubled quote -> query restored
+            return SimpleNamespace(status=200, headers={}, text="<html>catalog</html>")
+        if "%27" in url:               # a lone quote -> broken query
+            return SimpleNamespace(status=500, headers={}, text="Internal Server Error")
+        return SimpleNamespace(status=200, headers={}, text="<html>catalog</html>")
+
+
+@pytest.mark.asyncio
+async def test_quote_syntax_sqli_detected():
+    t = Target(domain="x", scheme="http")
+    t.add(Finding(module="crawl", kind="endpoint",
+                  value="http://x/catalog?category=Gin", data={}))
+    await SqliModule(build_settings("normal")).run(t, QuoteDiffFake())
+    hits = t.of_kind("sql_injection")
+    assert len(hits) == 1
+    assert hits[0].data.get("method") == "quote-syntax"
 
 
 def test_sql_error_signatures():

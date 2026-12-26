@@ -66,6 +66,25 @@ def _ratio(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).quick_ratio()
 
 
+def quote_diff_verdict(base_status: int, base_body: str,
+                       q_status: int, q_body: str,
+                       qq_status: int, qq_body: str) -> bool:
+    """Odd-vs-even quote test: a single quote breaks the query, a doubled one
+    restores it. The most reliable error-suppressed-SQLi oracle.
+    """
+    # Status signal: the lone quote errors while baseline and the balanced quote
+    # are fine — an unbalanced quote reached the SQL parser.
+    if base_status < 500 and qq_status < 500 and q_status >= 500:
+        return True
+    # Body signal: the lone quote diverges from the baseline and the balanced
+    # quote matches it again.
+    if not (base_body and q_body and qq_body):
+        return False
+    return (_ratio(base_body, q_body) <= 0.95
+            and _ratio(base_body, qq_body) >= 0.98
+            and _ratio(q_body, qq_body) <= 0.95)
+
+
 def boolean_verdict(baseline: str, truth: str, false: str) -> bool:
     """True when the TRUE page matches the baseline and the FALSE page diverges.
 
@@ -102,7 +121,7 @@ def _set_param(url: str, name: str, value: str) -> str:
 @register
 class SqliModule(Module):
     name = "sqli"
-    description = "SQL injection signal: error-based and boolean-based"
+    description = "SQL injection: error-based, quote-syntax and boolean-based"
     order = 71
     needs_transport = True
 
@@ -121,6 +140,7 @@ class SqliModule(Module):
             return
         base_resp = await transport.get(url)
         base_body = getattr(base_resp, "text", "") or "" if base_resp else ""
+        base_status = getattr(base_resp, "status", 0) if base_resp else 0
         base_err = sql_error(base_body)
         orig = dict(parse_qsl(urlparse(url).query, keep_blank_values=True))
 
@@ -128,8 +148,9 @@ class SqliModule(Module):
             key = f"{url}|{name}"
             if key in reported:
                 continue
-            # 1) Error-based: a quote introduces a new DB error.
-            err_resp = await transport.get(_set_param(url, name, orig.get(name, "1") + "recx'\""))
+            value = orig.get(name, "1")
+            # 1) Error-based: a quote introduces a new DB error string.
+            err_resp = await transport.get(_set_param(url, name, value + "recx'\""))
             db = sql_error(getattr(err_resp, "text", "") or "") if err_resp else None
             if db and db != base_err:
                 reported.add(key)
@@ -137,13 +158,32 @@ class SqliModule(Module):
                              f"{db} error triggered by a quote in '{name}' — "
                              "error-based SQL injection.", {"database": db})
                 continue
-            # 2) Boolean-based: TRUE page matches baseline, FALSE page diverges.
-            value = orig.get(name, "1")
+            # 2) Quote-syntax differential: a lone quote breaks the query, a
+            #    doubled quote restores it. Catches error-suppressed SQLi.
+            if base_resp and await self._quote_diff(
+                    transport, url, name, value, base_status, base_body):
+                reported.add(key)
+                self._report(target, url, name, "high",
+                             f"A single quote in '{name}' breaks the response and a "
+                             "doubled quote restores it — SQL injection.",
+                             {"method": "quote-syntax"})
+                continue
+            # 3) Boolean-based: TRUE page matches baseline, FALSE page diverges.
             if base_body and await self._boolean(transport, url, name, value, base_body):
                 reported.add(key)
                 self._report(target, url, name, "high",
                              f"Boolean condition in '{name}' changes the response "
                              "(1=1 vs 1=2) — SQL injection.", {"method": "boolean"})
+
+    async def _quote_diff(self, transport, url, name, value, base_status, base_body) -> bool:
+        q = await transport.get(_set_param(url, name, value + "'"))
+        qq = await transport.get(_set_param(url, name, value + "''"))
+        if q is None or qq is None:
+            return False
+        return quote_diff_verdict(
+            base_status, base_body,
+            getattr(q, "status", 0), getattr(q, "text", "") or "",
+            getattr(qq, "status", 0), getattr(qq, "text", "") or "")
 
     async def _boolean(self, transport, url, name, value, base_body) -> bool:
         for true_suffix, false_suffix in _BOOL_PAIRS:
