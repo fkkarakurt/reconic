@@ -77,3 +77,30 @@ async def test_module_noop_without_flag():
 def test_verifiable_set_sane():
     assert "google_api_key" in VERIFIABLE
     assert "aws_access_key" not in VERIFIABLE  # no safe read-only probe
+    for k in ("gitlab_pat", "npm_token", "mailgun_key"):
+        assert k in VERIFIABLE
+
+
+@pytest.mark.asyncio
+async def test_check_new_providers():
+    class Fake:
+        async def request(self, method, url, headers=None, auth=None, **kw):
+            live = (("gitlab.com/api/v4/user" in url)
+                    or ("registry.npmjs.org" in url)
+                    or ("api.mailgun.net" in url and auth == ("api", "key-live")))
+            return SimpleNamespace(status=200 if live else 403, headers={}, text="")
+    f = Fake()
+    assert await _check(f, "gitlab_pat", "glpat-x") is True
+    assert await _check(f, "npm_token", "npm_x") is True
+    assert await _check(f, "mailgun_key", "key-live") is True
+    assert await _check(f, "mailgun_key", "key-wrong") is False
+
+
+def test_new_secret_patterns_match():
+    import re
+
+    from reconic.modules.js import _SECRET_PATTERNS
+    pats = {name: pat for name, pat, _ in _SECRET_PATTERNS}
+    assert re.search(pats["gitlab_pat"], "x glpat-" + "abcdef1234567890ABCD y")
+    assert re.search(pats["npm_token"], "npm_" + "a" * 36)
+    assert re.search(pats["sendgrid_key"], "SG." + "a" * 22 + "." + "b" * 43)

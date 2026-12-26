@@ -70,6 +70,25 @@ async def _check(transport: Transport, kind: str, secret: str) -> bool | None:
                 "GET", "https://api.sendgrid.com/v3/scopes",
                 headers={"Authorization": f"Bearer {secret}"})
             return None if r is None else r.status == 200
+
+        if kind == "gitlab_pat":
+            r = await transport.request(
+                "GET", "https://gitlab.com/api/v4/user",
+                headers={"PRIVATE-TOKEN": secret})
+            return None if r is None else r.status == 200
+
+        if kind == "npm_token":
+            r = await transport.request(
+                "GET", "https://registry.npmjs.org/-/whoami",
+                headers={"Authorization": f"Bearer {secret}"})
+            return None if r is None else r.status == 200
+
+        if kind == "mailgun_key":
+            # HTTP basic auth (api:KEY); listing domains is read-only.
+            r = await transport.request(
+                "GET", "https://api.mailgun.net/v3/domains",
+                auth=("api", secret))
+            return None if r is None else r.status == 200
     except Exception:
         return None
     return None  # unknown type: no safe read-only probe
@@ -77,7 +96,8 @@ async def _check(transport: Transport, kind: str, secret: str) -> bool | None:
 
 # Secret kinds we know how to validate read-only.
 VERIFIABLE = frozenset({"google_api_key", "github_token", "slack_token",
-                        "stripe_live_key", "sendgrid_key"})
+                        "stripe_live_key", "sendgrid_key", "gitlab_pat",
+                        "npm_token", "mailgun_key"})
 
 
 @register
