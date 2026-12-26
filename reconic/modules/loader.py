@@ -11,6 +11,7 @@ from reconic.modules import (
     cloudstore,  # noqa: F401
     content,  # noqa: F401
     correlate,  # noqa: F401
+    debugleak,  # noqa: F401
     dns,  # noqa: F401
     headers,  # noqa: F401
     js,  # noqa: F401

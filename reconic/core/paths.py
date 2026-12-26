@@ -57,6 +57,13 @@ def build_attack_paths(target: Target) -> list[Finding]:
                 f"Exposed sensitive file: {p.value.rsplit('/', 1)[-1]}", p.severity,
                 "A sensitive file is directly accessible.", p.value))
 
+    for d in f_by_kind.get("debug_disclosure", []):
+        if _SEV_RANK.get(d.severity, 0) >= _SEV_RANK["medium"]:
+            paths.append(_path(
+                f"Debug mode exposed: {d.data.get('framework', 'app')}", d.severity,
+                "A framework debug/error page leaks internal detail; it may expose "
+                "source, config, environment or an interactive console.", d.value))
+
     for g in f_by_kind.get("graphql_introspection", []):
         paths.append(_path(
             f"GraphQL introspection open: {g.value}", g.severity,
