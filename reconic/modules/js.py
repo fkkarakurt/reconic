@@ -45,7 +45,12 @@ _SECRET_PATTERNS: list[tuple[str, str, str]] = [
 
 # Endpoints: absolute URLs and rooted/relative paths found in string literals.
 _ENDPOINT_RE = re.compile(
-    r"""["'`]((?:https?:)?//[^"'`\s]{3,}|/(?:[A-Za-z0-9_./?=&%\-]{2,}))["'`]"""
+    r"""["'`]("""
+    r"""(?:https?:)?//[^"'`\s]{3,}"""                                  # //host/...
+    r"""|/(?:[A-Za-z0-9_./?=&%\-]{2,})"""                              # /root-relative
+    r"""|(?:api|rest|graphql|internal|service|services|v\d+)"""        # api/ rest/ ...
+    r"""/[A-Za-z0-9_./?=&%\-]{2,}"""                                   # (relative, no slash)
+    r""")["'`]"""
 )
 # Drop obvious static-asset noise so the endpoint list stays actionable.
 _NOISE_SUFFIX = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".css", ".woff",

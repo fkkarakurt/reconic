@@ -10,7 +10,7 @@ injection module draws its targets here, so they all test the same real surface.
 
 from __future__ import annotations
 
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 from reconic.core.model import Target
 
@@ -46,9 +46,16 @@ def injectable_urls(target: Target, limit: int = 25) -> list[str]:
     for f in target.of_kind("endpoint"):
         add(f.value, f.data.get("params") or [])
 
+    # JS-discovered endpoints, including root-relative ones (the common case in
+    # SPAs): resolve them against the base so their query parameters get tested.
     for f in target.of_kind("js_endpoint"):
-        if f.value.startswith("http") and "?" in f.value:
-            add(f.value, [])
+        v = f.value
+        if "?" not in v or v.startswith("//"):
+            continue
+        if not v.startswith("http"):           # root-relative or relative path
+            v = urljoin(target.base_url, v)
+        if v.startswith("http"):
+            add(v, [])
 
     return out[:limit]
 
