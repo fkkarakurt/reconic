@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **See past the CDN**: CDN/edge IP attribution labels port results as edge (not
+  origin), and a new `origin` module surfaces in-scope hosts, records and MX that
+  resolve outside the CDN as origin candidates (potential WAF bypass).
+- **Attack-path synthesis**: a `correlate` module verifies endpoints leaked in
+  JavaScript against the live target and folds all findings into a short,
+  severity-ranked list of attack paths, including cross-signal conclusions.
+- **Crawler & parameter discovery** (`crawl`): follows in-scope links and forms,
+  mines parameterised URLs from inline scripts and page text, and recovers
+  historical URLs from the Wayback Machine, feeding the injection modules.
+- **Cloud storage exposure** (`cloudstore`): read-only S3/GCS bucket discovery
+  from guessed names and bucket URLs referenced in the site.
+- **API surface** (`apis`): GraphQL introspection, exposed OpenAPI/Swagger
+  specs, and security.txt.
+- **Debug disclosure** (`debugleak`): framework debug-mode / stack-trace
+  fingerprints (Django, Flask/Werkzeug, Rails, Laravel/Symfony, ASP.NET, Spring,
+  Node).
+- **SQL injection** (`sqli`): error-based and boolean-based signals.
+- **More injection signals** (`inject`): template injection, local file read and
+  CRLF, each with a deterministic oracle.
+- Multi-character reflected-XSS oracle (independently probes `<`, `>`, `'`, `"`)
+  and static-site-generator fingerprints (Astro, Gatsby, Hugo, Eleventy).
+
+All new active checks are non-destructive: a single benign request with a strict
+oracle; no exploitation, state change or denial of service.
+
 ## [2.0.0] - 2026-12-26
 
 A ground-up rewrite from a single sequential script into an installable,

@@ -19,17 +19,34 @@ module feeds one correlated model — host → IPs → ports → services → te
 CVEs → endpoints → secrets — which is then scored and rendered as console tables,
 machine-readable output, or a self-contained HTML report.
 
-Three things set it apart from the usual recon pipeline:
+What sets it apart from the usual recon pipeline:
 
 - **A WAF-adaptive stealth engine.** Every HTTP request in the whole tool rides
   one shared transport: rotating identities, a global token-bucket rate limiter,
   jittered pacing, retries with backoff, and automatic WAF/CDN detection that
-  throttles and reshapes traffic the moment a protection kicks in.
-- **Correlation and risk scoring.** Findings are not a flat list. They roll up
-  into a per-host attack-surface view and a single 0–100 exposure score, so you
-  know where to look first.
+  throttles and reshapes traffic the moment a protection kicks in — so recon
+  finishes instead of getting you blocked.
+- **It sees past the CDN.** When a target is fronted by Cloudflare or another
+  edge, port results are labelled as edge (not origin), and origin discovery
+  surfaces in-scope hosts and records that resolve outside the CDN — the real
+  server you can often reach directly, bypassing the WAF.
+- **Correlation into ranked attack paths.** Findings are not a flat list. They
+  roll up into a per-host view, a single 0–100 exposure score, and a short,
+  severity-ranked list of attack paths — including cross-signal conclusions no
+  single check states on its own (a versioned technology with a matching CVE on
+  a reachable host; an origin IP behind a WAF).
+- **Broad, non-destructive detection.** Injection signals (SQL, reflected XSS,
+  template, local-file-read, CRLF), exposed cloud storage, self-documenting APIs
+  (GraphQL introspection, OpenAPI/Swagger), debug-mode disclosure, secrets in
+  JavaScript, and subdomain takeover — every check is a single benign request
+  with a strict oracle, tuned for few false positives.
 - **Continuous recon.** Snapshot a target and re-run later with `--diff` to see
   only what changed — new subdomains, new ports, new secrets.
+
+Reconic surfaces known-class exposures and misconfigurations with high
+confidence, and maps the input surface — endpoints, parameters, APIs — so you
+can hunt the business-logic bugs a scanner can never find on its own. It does
+not promise to find every vulnerability; no tool honestly can.
 
 ## Features
 
@@ -37,14 +54,26 @@ Three things set it apart from the usual recon pipeline:
 | --- | --- |
 | `headers` | HTTP headers + missing security-header analysis |
 | `dns` | A/AAAA/CNAME/MX/NS/TXT/SOA record enumeration |
-| `subdomains` | 6 passive sources + wordlist brute-force + permutations, with wildcard filtering |
-| `ports` | Async TCP scan with banner grabbing |
+| `subdomains` | passive sources + wordlist brute-force + permutations, with wildcard filtering |
+| `origin` | Origin discovery behind a CDN/WAF (in-scope hosts, records and MX outside the CDN) |
+| `ports` | Async TCP scan with banner grabbing, CDN edge-port labelling |
 | `probe` | Live-host probing (scheme, status, title, server, WAF) |
 | `takeover` | Subdomain takeover detection via dangling-CNAME fingerprints |
 | `tech` | Technology fingerprinting + NVD/CVE correlation (`--cve` for live NVD lookup) |
+| `crawl` | Page crawl + parameter discovery (forms, links, inline-script URLs, Wayback) |
 | `content` | Recursive directory/file discovery with soft-404 filtering, sensitive-file hunting, and `--bypass` for 401/403 bypass testing |
 | `js` | Endpoint and secret extraction from JavaScript |
-| `vulns` | Non-destructive signals: CORS misconfig, open redirect, reflected-XSS |
+| `cloudstore` | Exposed S3/GCS bucket discovery (read-only) |
+| `apis` | GraphQL introspection, exposed OpenAPI/Swagger specs, security.txt |
+| `debugleak` | Debug-mode / stack-trace disclosure (Django, Rails, Laravel, Spring, …) |
+| `vulns` | Non-destructive signals: CORS misconfig, open redirect, reflected XSS |
+| `sqli` | SQL injection signal — error-based and boolean-based |
+| `inject` | Confirmable injection signals: template injection, local file read, CRLF |
+| `correlate` | Verifies leaked endpoints and synthesises ranked attack paths |
+
+Every active check is non-destructive by design: a single benign request with a
+deterministic oracle. Reconic emits *signals* to confirm and report — it does
+not exploit, mutate state, or attempt denial of service.
 
 ## Installation
 
