@@ -111,6 +111,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--ports",
         help="ports to scan: 'top' (default), 'all', or a list like 80,443,8080",
     )
+    disc.add_argument(
+        "--bypass",
+        action="store_true",
+        help="attempt 401/403 bypass techniques on blocked paths",
+    )
+    disc.add_argument(
+        "--cve",
+        action="store_true",
+        help="query NVD live for CVEs of identified technologies",
+    )
     return parser
 
 
@@ -130,6 +140,10 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         settings.content_depth = args.depth
     if args.ports:
         settings.ports = args.ports
+    if args.bypass:
+        settings.bypass = True
+    if args.cve:
+        settings.cve_lookup = True
 
     # Explicit perf/stealth flags override the profile.
     for attr in ("concurrency", "timeout", "retries", "rate", "jitter"):

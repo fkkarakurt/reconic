@@ -10,6 +10,8 @@ operator goes straight from "runs X 1.2" to its known vulnerabilities.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import re
 from urllib.parse import quote
 
@@ -17,6 +19,35 @@ from reconic.core.model import Finding, Target
 from reconic.core.transport import Transport
 from reconic.modules import register
 from reconic.modules.base import Module
+
+# NVD live-lookup pacing (keyless limit is ~5 requests / 30s).
+_MAX_CVE_QUERIES = 6
+_NVD_THROTTLE = 6.5
+
+
+def _severity_from_cvss(base_severity: str | None, score: float | None) -> str:
+    """Map an NVD CVSS severity/score onto Reconic's severity scale."""
+    if base_severity:
+        name = base_severity.upper()
+        if name == "CRITICAL":
+            return "critical"
+        if name == "HIGH":
+            return "high"
+        if name == "MEDIUM":
+            return "medium"
+        if name == "LOW":
+            return "low"
+    if isinstance(score, (int, float)):
+        if score >= 9.0:
+            return "critical"
+        if score >= 7.0:
+            return "high"
+        if score >= 4.0:
+            return "medium"
+        if score > 0:
+            return "low"
+    return "info"
+
 
 # Each rule: (technology, where, pattern). ``where`` selects the haystack;
 # an optional capture group 1 is treated as the version.
@@ -111,6 +142,63 @@ class TechModule(Module):
                     severity="info",
                 )
             )
+
+        if self.settings.cve_lookup:
+            await self._live_cves(transport, target, found)
+
+    async def _live_cves(
+        self, transport: Transport, target: Target, found: dict[str, str | None]
+    ) -> None:
+        """Query NVD for CVEs of versioned technologies (keyless, so throttled)."""
+        versioned = [(t, v) for t, v in sorted(found.items()) if v][:_MAX_CVE_QUERIES]
+        for i, (tech, version) in enumerate(versioned):
+            if i:  # NVD allows ~5 requests / 30s without a key
+                await asyncio.sleep(_NVD_THROTTLE)
+            url = (
+                "https://services.nvd.nist.gov/rest/json/cves/2.0"
+                f"?keywordSearch={quote(f'{tech} {version}')}&resultsPerPage=5"
+            )
+            resp = await transport.get(url, timeout=30.0)
+            if resp is None or resp.status != 200:
+                continue
+            for cve in self.parse_nvd(resp.text):
+                target.add(
+                    Finding(
+                        module=self.name,
+                        kind="cve",
+                        value=cve["id"],
+                        data={"technology": f"{tech} {version}",
+                              "cvss": cve["score"]},
+                        severity=cve["severity"],
+                    )
+                )
+
+    @staticmethod
+    def parse_nvd(json_text: str) -> list[dict]:
+        """Extract (id, score, severity) from an NVD 2.0 API response."""
+        try:
+            data = json.loads(json_text)
+        except ValueError:
+            return []
+        out: list[dict] = []
+        for item in data.get("vulnerabilities", []):
+            cve = item.get("cve", {})
+            cve_id = cve.get("id")
+            if not cve_id:
+                continue
+            metrics = cve.get("metrics", {})
+            score, severity = None, "info"
+            for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
+                entries = metrics.get(key)
+                if entries:
+                    cvss = entries[0].get("cvssData", {})
+                    score = cvss.get("baseScore")
+                    severity = _severity_from_cvss(
+                        cvss.get("baseSeverity"), score
+                    )
+                    break
+            out.append({"id": cve_id, "score": score, "severity": severity})
+        return out
 
     @staticmethod
     def _haystack(where, headers, cookie_blob, body, generator) -> str | None:

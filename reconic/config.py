@@ -44,9 +44,13 @@ class Settings:
     # --- content discovery ---
     extensions: list[str] = field(default_factory=list)  # e.g. ["php","bak"]
     content_depth: int = 1          # recursion depth (1 = base level only)
+    bypass: bool = False            # attempt 401/403 bypass on blocked paths
 
     # --- ports ---
     ports: str = "top"              # "top" | "all" | "80,443,8080"
+
+    # --- tech / cve ---
+    cve_lookup: bool = False        # query NVD live for identified technologies
 
     profile_name: str = "normal"
 

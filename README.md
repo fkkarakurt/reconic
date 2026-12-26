@@ -40,8 +40,8 @@ Three things set it apart from the usual recon pipeline:
 | `subdomains` | 6 passive sources + wordlist brute-force + permutations, with wildcard filtering |
 | `ports` | Async TCP scan with banner grabbing |
 | `probe` | Live-host probing (scheme, status, title, server, WAF) |
-| `tech` | Technology fingerprinting + NVD/CVE correlation |
-| `content` | Recursive directory/file discovery with soft-404 filtering and sensitive-file hunting |
+| `tech` | Technology fingerprinting + NVD/CVE correlation (`--cve` for live NVD lookup) |
+| `content` | Recursive directory/file discovery with soft-404 filtering, sensitive-file hunting, and `--bypass` for 401/403 bypass testing |
 | `js` | Endpoint and secret extraction from JavaScript |
 
 ## Installation
@@ -81,6 +81,12 @@ reconic -u example.com -m subdomains,probe -o jsonl --silent
 
 # content discovery with extensions and recursion
 reconic -u example.com -m content -x php,bak,zip --depth 2
+
+# content discovery that also tries 401/403 bypass techniques
+reconic -u example.com -m content --bypass
+
+# fingerprint technologies and pull live CVEs from NVD
+reconic -u example.com -m tech --cve
 
 # full port sweep through a proxy
 reconic -u example.com -m ports --ports all --proxy http://127.0.0.1:8080

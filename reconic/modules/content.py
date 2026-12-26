@@ -16,11 +16,15 @@ from __future__ import annotations
 import asyncio
 import secrets
 
+from reconic.core import evasion
 from reconic.core.model import Finding, Target
 from reconic.core.transport import Transport
 from reconic.modules import register
 from reconic.modules.base import Module
 from reconic.paths import data_file
+
+# Cap how many blocked paths we spend bypass attempts on, to bound requests.
+_MAX_BYPASS_TARGETS = 20
 
 # Always-probed sensitive paths -> severity. These are the high-signal leaks.
 _SENSITIVE: dict[str, str] = {
@@ -71,6 +75,7 @@ class ContentModule(Module):
 
         scanned_dirs: set[str] = set()
         queue: list[tuple[str, int]] = [(target.base_url.rstrip("/"), 0)]
+        blocked: list[tuple[str, str]] = []  # (base, path) pairs returning 401/403
 
         while queue:
             base, level = queue.pop(0)
@@ -83,15 +88,53 @@ class ContentModule(Module):
             results = await asyncio.gather(
                 *(self._probe(transport, base, path, baseline) for path in candidates)
             )
-            for finding in results:
+            for path, finding in zip(candidates, results):
                 if finding is None:
                     continue
                 target.add(finding)
+                if finding.data.get("status") in (401, 403):
+                    blocked.append((base, path))
                 # Recurse into directory-like hits within the depth budget.
                 if (level + 1 < depth
                         and finding.data.get("status") in (200, 301, 302)
                         and not finding.value.rsplit("/", 1)[-1].count(".")):
                     queue.append((finding.value.rstrip("/"), level + 1))
+
+        if self.settings.bypass and blocked:
+            await self._bypass(transport, target, blocked)
+
+    async def _bypass(
+        self, transport: Transport, target: Target, blocked: list[tuple[str, str]]
+    ) -> None:
+        """Test well-known 401/403 bypass variants against blocked paths."""
+        for base, path in blocked[:_MAX_BYPASS_TARGETS]:
+            original = f"{base}/{path}"
+
+            # 1. path-spelling mutations
+            for mutation in evasion.path_mutations(path):
+                resp = await transport.get(f"{base}{mutation}", follow_redirects=False)
+                if resp is not None and resp.status == 200:
+                    target.add(Finding(
+                        module=self.name, kind="access_bypass",
+                        value=f"{base}{mutation}",
+                        data={"blocked": original, "technique": f"path:{mutation}"},
+                        severity="high",
+                    ))
+                    break
+            else:
+                # 2. override-header tricks (only if path mutation didn't work)
+                for headers in evasion.header_bypasses(path):
+                    resp = await transport.get(
+                        original, headers=headers, follow_redirects=False
+                    )
+                    if resp is not None and resp.status == 200:
+                        trick = ", ".join(f"{k}: {v}" for k, v in headers.items())
+                        target.add(Finding(
+                            module=self.name, kind="access_bypass", value=original,
+                            data={"blocked": original, "technique": f"header:{trick}"},
+                            severity="high",
+                        ))
+                        break
 
     async def _baseline(self, transport: Transport, base: str) -> tuple[int, int]:
         """Learn how this directory answers for a non-existent path."""
