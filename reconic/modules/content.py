@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import secrets
+import time
 
 from reconic.core import evasion
 from reconic.core.model import Finding, Target
@@ -25,6 +26,11 @@ from reconic.paths import data_file
 
 # Cap how many blocked paths we spend bypass attempts on, to bound requests.
 _MAX_BYPASS_TARGETS = 20
+
+# Wall-clock budget for the brute-force sweep. A slow or throttled host (a WAF
+# backing us off) must not stall the whole scan: sensitive paths are probed
+# first, then we stop issuing new directories once the budget is spent.
+_TIME_BUDGET = 90.0
 
 # Always-probed sensitive paths -> severity. These are the high-signal leaks.
 _SENSITIVE: dict[str, str] = {
@@ -76,8 +82,12 @@ class ContentModule(Module):
         scanned_dirs: set[str] = set()
         queue: list[tuple[str, int]] = [(target.base_url.rstrip("/"), 0)]
         blocked: list[tuple[str, str]] = []  # (base, path) pairs returning 401/403
+        deadline = time.monotonic() + _TIME_BUDGET
 
         while queue:
+            if time.monotonic() > deadline:
+                target.meta["content_truncated"] = True
+                break
             base, level = queue.pop(0)
             if base in scanned_dirs:
                 continue

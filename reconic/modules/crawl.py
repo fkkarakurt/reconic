@@ -81,8 +81,15 @@ class CrawlModule(Module):
 
         seeds = {target.base_url}
         seeds.update(f.value for f in target.of_kind("live_host"))
-        seeds.update(f.value for f in target.of_kind("js_endpoint")
-                     if f.value.startswith("http") and _same_host(f.value, host))
+        # Seed from JS-discovered endpoints too — crucial for SPAs, whose routes
+        # live in JavaScript, not in the shell HTML. Root-relative paths are
+        # resolved against the base so a React app's API routes get crawled.
+        for f in target.of_kind("js_endpoint"):
+            v = f.value
+            if v.startswith("/") and not v.startswith("//"):
+                seeds.add(urljoin(target.base_url, v))
+            elif v.startswith("http") and _same_host(v, host):
+                seeds.add(v)
 
         endpoints: dict[str, dict] = {}   # url -> {params, method, source}
         params: set[str] = set()
