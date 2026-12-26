@@ -94,6 +94,23 @@ def build_attack_paths(target: Target) -> list[Finding]:
             f"The '{r.data.get('parameter', 'redirect')}' parameter redirects off-site.",
             r.value))
 
+    for ti in f_by_kind.get("template_injection", []):
+        paths.append(_path(
+            f"Template injection: {ti.value}", ti.severity,
+            "{{7*7}} evaluated server-side — often a path to code execution.",
+            ti.value))
+
+    for lf in f_by_kind.get("lfi", []):
+        paths.append(_path(
+            f"Local file read: {lf.value}", lf.severity,
+            "The server returned /etc/passwd — arbitrary file read.", lf.value))
+
+    for cl in f_by_kind.get("crlf_injection", []):
+        paths.append(_path(
+            f"CRLF injection: {cl.value}", cl.severity,
+            "An injected header was honoured — response splitting / header "
+            "injection.", cl.value))
+
     for x in f_by_kind.get("xss_signal", []):
         paths.append(_path(
             f"Reflected input: {x.value}", x.severity,

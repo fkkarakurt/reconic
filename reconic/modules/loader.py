@@ -14,6 +14,7 @@ from reconic.modules import (
     debugleak,  # noqa: F401
     dns,  # noqa: F401
     headers,  # noqa: F401
+    inject,  # noqa: F401
     js,  # noqa: F401
     origin,  # noqa: F401
     ports,  # noqa: F401
