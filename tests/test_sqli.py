@@ -4,7 +4,7 @@ import pytest
 
 from reconic.config import build_settings
 from reconic.core.model import Finding, Target
-from reconic.modules.sqli import SqliModule, sql_error
+from reconic.modules.sqli import SqliModule, boolean_verdict, sql_error
 
 
 def test_sql_error_signatures():
@@ -23,7 +23,7 @@ class SqliFake:
     """Vulnerable: a quote in `cat` triggers a MySQL error; baseline is clean."""
 
     async def get(self, url, **kw):
-        if "cat=recx" in url and "%27" in url:  # the injected quote
+        if "recx%27" in url:  # the injected quote reaches the query
             return SimpleNamespace(
                 status=200, headers={},
                 text="Error: You have an error in your SQL syntax near ''")
@@ -53,6 +53,37 @@ async def test_no_sqli_on_clean_app():
     t.add(Finding(module="crawl", kind="endpoint", value="http://x/p?id=1", data={}))
     await SqliModule(build_settings("normal")).run(t, CleanFake())
     assert t.of_kind("sql_injection") == []
+
+
+def test_boolean_verdict_logic():
+    page = "the product catalog has many items " * 50
+    diff = "no results found " * 10
+    assert boolean_verdict(page, page, diff) is True      # true==base, false differs
+    assert boolean_verdict(page, page, page) is False     # false same as true
+    assert boolean_verdict(page, diff, page) is False     # true differs from base
+
+
+class BooleanSqliFake:
+    """No DB errors, but 1=1 returns the catalog and 1=2 returns an empty page."""
+
+    PAGE = "the product catalog has many items " * 50
+    EMPTY = "no results found " * 5
+
+    async def get(self, url, **kw):
+        if "1%3D2" in url or "1%27%3D%272" in url:   # a false condition (1=2)
+            return SimpleNamespace(status=200, headers={}, text=self.EMPTY)
+        return SimpleNamespace(status=200, headers={}, text=self.PAGE)
+
+
+@pytest.mark.asyncio
+async def test_boolean_sqli_detected_without_errors():
+    t = Target(domain="x", scheme="http")
+    t.add(Finding(module="crawl", kind="endpoint",
+                  value="http://x/product?productId=1", data={}))
+    await SqliModule(build_settings("normal")).run(t, BooleanSqliFake())
+    hits = t.of_kind("sql_injection")
+    assert len(hits) == 1
+    assert hits[0].data.get("method") == "boolean"
 
 
 @pytest.mark.asyncio
