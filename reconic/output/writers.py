@@ -79,7 +79,16 @@ def _console(target: Target, silent: bool) -> None:
         console.print(f"[warn]WAF/CDN:[/warn] {target.meta['waf']}")
     console.print()
 
-    kinds = sorted({f.kind for f in target.findings})
+    # Lead with synthesised attack paths — the "what to act on" list.
+    attack_paths = target.of_kind("attack_path")
+    if attack_paths:
+        console.print("[bad]ATTACK PATHS[/bad]")
+        for p in attack_paths:
+            console.print(f"  [bad]\u25b6[/bad] [{p.severity}] {p.value}")
+            console.print(f"      [muted]{p.data.get('why', '')}[/muted]")
+        console.print()
+
+    kinds = sorted({f.kind for f in target.findings if f.kind != "attack_path"})
     if not kinds:
         console.print("[muted]No findings.[/muted]")
         return

@@ -71,6 +71,7 @@ def _build(target: Target) -> str:
   </div>
 </section>
 
+{_attack_paths_section(target)}
 {_hosts_section(hosts)}
 {_findings_section(target)}
 
@@ -81,6 +82,23 @@ def _build(target: Target) -> str:
 def _grade_color(grade: str) -> str:
     return {"A": "#2ec4b6", "B": "#4dd0e1", "C": "#ffd23f",
             "D": "#ff8c42", "F": "#ff4d6d"}.get(grade, "#8d99ae")
+
+
+def _attack_paths_section(target: Target) -> str:
+    aps = target.of_kind("attack_path")
+    if not aps:
+        return ""
+    rows = []
+    for p in aps:
+        color = _SEV_COLOR.get(p.severity, "#8d99ae")
+        rows.append(
+            f'<div class="path" style="--c:{color}">'
+            f'<div class="path-head"><span class="sev" style="--c:{color}">'
+            f'{_esc(p.severity)}</span> {_esc(p.value)}</div>'
+            f'<div class="path-why">{_esc(p.data.get("why", ""))}</div>'
+            f'<div class="path-ev">{_esc(p.data.get("evidence", ""))}</div></div>'
+        )
+    return f'<section><h2>Attack paths</h2><div class="paths">{"".join(rows)}</div></section>'
 
 
 def _hosts_section(hosts: dict) -> str:
@@ -128,7 +146,7 @@ def _findings_section(target: Target) -> str:
     rows = []
     for sev in _SEV_ORDER:
         for f in target.findings:
-            if f.severity != sev or sev == "info":
+            if f.severity != sev or sev == "info" or f.kind == "attack_path":
                 continue
             detail = ", ".join(f"{_esc(k)}={_esc(v)}" for k, v in f.data.items())
             rows.append(
@@ -189,5 +207,11 @@ td.val{word-break:break-all;max-width:420px}
 td.det{color:#8d99ae;word-break:break-word}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px}
 .muted{color:#8d99ae}
+.paths{display:flex;flex-direction:column;gap:10px}
+.path{background:#161b22;border:1px solid #21262d;border-left:4px solid var(--c);border-radius:10px;padding:12px 16px}
+.path-head{font-weight:600}
+.path-head .sev{display:inline-block;font-size:10px;text-transform:uppercase;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:999px;padding:1px 8px;margin-right:8px}
+.path-why{color:#c9d1d9;font-size:13px;margin-top:4px}
+.path-ev{color:#8d99ae;font-size:12px;margin-top:4px;word-break:break-all;font-family:ui-monospace,monospace}
 footer{padding:20px 32px;color:#8d99ae;font-size:12px}
 """

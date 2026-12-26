@@ -16,6 +16,7 @@ import asyncio
 import json
 import socket
 
+from reconic.core import cdn
 from reconic.core.model import Finding, Target
 from reconic.core.transport import Transport
 from reconic.modules import register
@@ -49,6 +50,12 @@ class PortsModule(Module):
             return
         target.meta.setdefault("ip", host)
 
+        # If the resolved IP is a CDN edge, open ports describe the CDN, not the
+        # origin — label them so the result is not read as the target's surface.
+        edge = cdn.cdn_for_ip(host)
+        if edge:
+            target.meta["cdn"] = edge
+
         services = self._service_map()
         ports = self._ports(services)
         sem = asyncio.Semaphore(max(1, self.settings.concurrency))
@@ -64,6 +71,8 @@ class PortsModule(Module):
             data = {"service": services.get(str(port), "unknown")}
             if banner:
                 data["banner"] = banner
+            if edge:
+                data["note"] = f"{edge} edge port (not origin)"
             target.add(
                 Finding(module=self.name, kind="open_port", value=str(port), data=data)
             )

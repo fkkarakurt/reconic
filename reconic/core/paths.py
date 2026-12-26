@@ -1,0 +1,98 @@
+"""Attack-path synthesis — the correlation layer.
+
+Individual findings are observations; an operator wants conclusions. This module
+reads the whole finding set and emits a small, ranked list of *attack paths*:
+the handful of things actually worth acting on, each with the evidence behind it
+and why it matters. It also draws cross-signal conclusions no single finding
+states on its own — a versioned technology plus a matching CVE on a reachable
+host, or a non-CDN origin IP while the apex is WAF-fronted (a bypass route).
+"""
+
+from __future__ import annotations
+
+from reconic.core.model import Finding, Target
+
+_SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+
+
+def _path(title: str, severity: str, why: str, evidence: str) -> Finding:
+    return Finding(
+        module="correlate",
+        kind="attack_path",
+        value=title,
+        data={"why": why, "evidence": evidence},
+        severity=severity,
+    )
+
+
+def build_attack_paths(target: Target) -> list[Finding]:
+    paths: list[Finding] = []
+    f_by_kind: dict[str, list[Finding]] = {}
+    for f in target.findings:
+        f_by_kind.setdefault(f.kind, []).append(f)
+
+    # --- direct high-signal findings promoted to paths ---
+    for s in f_by_kind.get("secret", []):
+        paths.append(_path(
+            f"Leaked credential ({s.data.get('type', 'secret')})", s.severity,
+            "A credential is exposed in client-side code; validate and report it.",
+            s.value))
+
+    for t in f_by_kind.get("subdomain_takeover", []):
+        paths.append(_path(
+            f"Subdomain takeover: {t.value}", t.severity,
+            f"Dangling CNAME to {t.data.get('service', 'a service')} is claimable.",
+            t.value))
+
+    for p in f_by_kind.get("path", []):
+        if _SEV_RANK.get(p.severity, 0) >= _SEV_RANK["high"]:
+            paths.append(_path(
+                f"Exposed sensitive file: {p.value.rsplit('/', 1)[-1]}", p.severity,
+                "A sensitive file is directly accessible.", p.value))
+
+    for a in f_by_kind.get("access_bypass", []):
+        paths.append(_path(
+            f"Access-control bypass: {a.value}", a.severity,
+            f"A blocked path was reached via {a.data.get('technique', 'a bypass')}.",
+            a.value))
+
+    for c in f_by_kind.get("cors_misconfig", []):
+        if _SEV_RANK.get(c.severity, 0) >= _SEV_RANK["medium"]:
+            paths.append(_path(
+                f"Exploitable CORS: {c.value}", c.severity,
+                c.data.get("note", "Cross-origin policy is too permissive."), c.value))
+
+    for r in f_by_kind.get("open_redirect", []):
+        paths.append(_path(
+            f"Open redirect: {r.value}", r.severity,
+            f"The '{r.data.get('parameter', 'redirect')}' parameter redirects off-site.",
+            r.value))
+
+    for x in f_by_kind.get("xss_signal", []):
+        paths.append(_path(
+            f"Reflected input: {x.value}", x.severity,
+            "Injected markup is reflected; test for XSS.", x.value))
+
+    # --- cross-signal conclusions ---
+    # Vulnerable component that is actually reachable (tech + CVE + live host).
+    live = f_by_kind.get("live_host", [])
+    for cve in f_by_kind.get("cve", []):
+        tech = cve.data.get("technology", "")
+        if live and _SEV_RANK.get(cve.severity, 0) >= _SEV_RANK["high"]:
+            paths.append(_path(
+                f"Vulnerable component reachable: {cve.value}", cve.severity,
+                f"{tech} is exposed on a live host and has a known CVE "
+                f"(CVSS {cve.data.get('cvss', '?')}).",
+                f"{cve.value} / {tech}"))
+
+    # Non-CDN origin IP while the apex is WAF-fronted = potential WAF bypass.
+    if target.meta.get("cdn"):
+        for o in f_by_kind.get("origin_candidate", []):
+            paths.append(_path(
+                f"Possible WAF bypass via origin {o.value}", "medium",
+                f"{o.value} (via {o.data.get('source', '?')}) resolves outside "
+                f"{target.meta['cdn']}; hitting it directly may bypass the WAF.",
+                o.value))
+
+    paths.sort(key=lambda f: _SEV_RANK.get(f.severity, 0), reverse=True)
+    return paths
