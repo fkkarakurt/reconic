@@ -14,12 +14,15 @@ def test_extract_links_and_forms():
     <form action="/search.php" method="post">
       <input name="searchFor"><input name="goButton">
     </form>
+    <script>var cats = {"Gin":"/catalog?category=Gin&amp;searchTerm="};</script>
     """
     links, forms = extract_links("http://site/", html)
     assert "http://site/listproducts.php?cat=1" in links
     assert forms[0]["action"] == "http://site/search.php"
     assert forms[0]["method"] == "post"
     assert "searchFor" in forms[0]["params"]
+    # URL embedded in an inline script is mined too (and &amp; decoded)
+    assert "http://site/catalog?category=Gin&searchTerm=" in links
 
 
 class CrawlFake:

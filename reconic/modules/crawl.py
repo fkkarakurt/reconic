@@ -14,6 +14,7 @@ they fire against the app's real input surface instead of guessing.
 from __future__ import annotations
 
 import asyncio
+import re
 from urllib.parse import parse_qsl, urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -22,6 +23,10 @@ from reconic.core.model import Finding, Target
 from reconic.core.transport import Transport
 from reconic.modules import register
 from reconic.modules.base import Module
+
+# Parameterised URLs embedded in page/JS text (not in href/src), e.g. a category
+# map in a script: "/catalog?category=Gin&searchTerm=".
+_URL_IN_TEXT = re.compile(r"""["'(]((?:https?://[^"'()\s]+|/[^"'()\s]*)\?[^"'()\s]+)["')]""")
 
 _MAX_PAGES = 40
 _MAX_DEPTH = 2
@@ -47,6 +52,11 @@ def extract_links(base_url: str, html: str) -> tuple[set[str], list[dict]]:
             val = el.get(attr)
             if val:
                 links.add(urljoin(base_url, val))
+
+    # Parameterised URLs embedded in inline scripts / text, resolved to absolute.
+    for m in _URL_IN_TEXT.finditer(html):
+        raw = m.group(1).replace("&amp;", "&")
+        links.add(urljoin(base_url, raw))
 
     forms: list[dict] = []
     for form in soup.find_all("form"):
