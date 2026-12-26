@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **GraphQL schema leak via field suggestions**: when introspection is off, a
+  misspelled probe detects "Did you mean" responses that still expose the schema.
 - **JWT weakness analysis** (`jwt`): collects every token the scan has seen and,
   entirely offline, recovers HS* secrets that are well-known defaults (forgeable
   tokens) and flags `alg:none`.
@@ -65,6 +67,13 @@ All notable changes to this project are documented here. The format is based on
   CRLF, each with a deterministic oracle.
 - Multi-character reflected-XSS oracle (independently probes `<`, `>`, `'`, `"`)
   and static-site-generator fingerprints (Astro, Gatsby, Hugo, Eleventy).
+
+### Improved
+- **Subdomain takeover**: ~20 more service fingerprints, plus direct detection of
+  dangling CNAMEs whose provider target no longer resolves.
+- **SSRF across clouds**: in-band metadata detection now covers AWS, DigitalOcean,
+  Alibaba and Oracle, and confirms each hit with a benign control request to rule
+  out static reflections.
 
 All new active checks are non-destructive: a single benign request with a strict
 oracle; no exploitation, state change or denial of service.
