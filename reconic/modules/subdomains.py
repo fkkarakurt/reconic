@@ -46,7 +46,8 @@ class SubdomainsModule(Module):
         assert transport is not None
         domain = target.domain
         resolver = Resolver(concurrency=min(500, self.settings.concurrency * 4),
-                            timeout=min(5.0, self.settings.timeout))
+                            timeout=min(5.0, self.settings.timeout),
+                            doh=self.settings.doh, proxy=self.settings.egress_proxy())
 
         wildcard = await resolver.wildcard_ips(domain)
         if wildcard:

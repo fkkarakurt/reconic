@@ -26,7 +26,8 @@ class DnsModule(Module):
     needs_transport = False
 
     async def run(self, target: Target, transport: Transport | None) -> None:
-        resolver = Resolver(timeout=min(5.0, self.settings.timeout))
+        resolver = Resolver(timeout=min(5.0, self.settings.timeout),
+                            doh=self.settings.doh, proxy=self.settings.egress_proxy())
         results = await asyncio.gather(
             *(resolver.resolve(target.domain, rt) for rt in _RECORD_TYPES)
         )

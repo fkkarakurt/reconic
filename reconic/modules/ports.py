@@ -44,6 +44,12 @@ class PortsModule(Module):
     needs_transport = False
 
     async def run(self, target: Target, transport: Transport | None) -> None:
+        # Raw TCP connections cannot be routed through an HTTP/SOCKS proxy, so on
+        # an anonymous scan they would open sockets from the operator's real IP.
+        # Skip the scan rather than leak it.
+        if self.settings.anonymous or self.settings.tor:
+            target.meta["ports_skipped"] = "anonymous mode (raw sockets would leak real IP)"
+            return
         try:
             host = socket.gethostbyname(target.domain)
         except OSError:

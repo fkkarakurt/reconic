@@ -34,7 +34,8 @@ class OriginModule(Module):
     needs_transport = False
 
     async def run(self, target: Target, transport: Transport | None) -> None:
-        resolver = Resolver(timeout=min(5.0, self.settings.timeout))
+        resolver = Resolver(timeout=min(5.0, self.settings.timeout),
+                            doh=self.settings.doh, proxy=self.settings.egress_proxy())
         apex = target.domain
 
         apex_ips = await resolver.resolve(apex, "A")

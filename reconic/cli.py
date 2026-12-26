@@ -13,7 +13,7 @@ import asyncio
 from pathlib import Path
 
 from reconic import __version__
-from reconic.config import PROFILES, Settings, build_settings
+from reconic.config import PROFILES, Settings, apply_anonymity, build_settings
 from reconic.console import console, die, show_banner
 from reconic.core.engine import run_scan
 from reconic.modules import (
@@ -104,6 +104,16 @@ def build_parser() -> argparse.ArgumentParser:
     authg.add_argument("--bearer", metavar="TOKEN",
                        help="OAuth/JWT bearer token sent as Authorization on every request")
 
+    anon = parser.add_argument_group("anonymity (operator OpSec)")
+    anon.add_argument("--tor", action="store_true",
+                      help="route HTTP through Tor (SOCKS5 127.0.0.1:9050)")
+    anon.add_argument("--doh", action="store_true",
+                      help="resolve names over HTTPS instead of the system resolver")
+    anon.add_argument("--anonymous", action="store_true",
+                      help="strict source-anonymity: Tor + DoH + disable raw-socket scans")
+    anon.add_argument("--check-egress", action="store_true",
+                      help="print the public IP a target would see, then exit")
+
     disc = parser.add_argument_group("content discovery")
     disc.add_argument(
         "-x",
@@ -160,6 +170,12 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         settings.proxies = args.proxy
     if args.no_waf_adaptive:
         settings.waf_adaptive = False
+    if getattr(args, "tor", False):
+        settings.tor = True
+    if getattr(args, "doh", False):
+        settings.doh = True
+    if getattr(args, "anonymous", False):
+        settings.anonymous = True
     for raw in args.header:
         if ":" in raw:
             key, _, value = raw.partition(":")
@@ -169,6 +185,44 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
     if getattr(args, "bearer", None):
         settings.extra_headers["Authorization"] = f"Bearer {args.bearer}"
     return settings
+
+
+def _egress_ip(settings: Settings) -> str | None:
+    from reconic.core.transport import Transport
+
+    async def _run():
+        async with Transport(settings) as tr:
+            return await tr.egress_ip()
+
+    try:
+        return asyncio.run(_run())
+    except Exception:
+        return None
+
+
+def _check_egress(settings: Settings) -> int:
+    """Report the public IP a target would see, then exit."""
+    via = settings.egress_proxy() or "direct connection"
+    console.print(f"[muted]egress via[/muted] {via}")
+    ip = _egress_ip(settings)
+    if ip:
+        console.print(f"[good]egress IP:[/good] {ip}")
+        return 0
+    console.print("[warn]could not determine egress IP[/warn] "
+                  "(is Tor/the proxy running?)")
+    return 1
+
+
+def _warn_egress(settings: Settings) -> None:
+    """On an anonymous scan, confirm the egress before any target traffic."""
+    from reconic.console import err_console
+
+    ip = _egress_ip(settings)
+    if ip:
+        err_console.print(f"[muted]anon:[/muted] egress IP is {ip}")
+    else:
+        die("anonymous scan requested but the egress is unreachable "
+            "(is Tor running on 127.0.0.1:9050?) — refusing to leak the real IP")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,9 +241,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.config:
         settings.merge_file(Path(args.config))
     settings = _apply_overrides(settings, args)
+    anon_notes = apply_anonymity(settings)
+
+    if args.check_egress:
+        return _check_egress(settings)
 
     if not settings.silent:
         show_banner()
+        if anon_notes:
+            from reconic.console import err_console
+            for note in anon_notes:
+                err_console.print(f"[muted]anon:[/muted] {note}")
+            _warn_egress(settings)
 
     try:
         target = asyncio.run(run_scan(settings))

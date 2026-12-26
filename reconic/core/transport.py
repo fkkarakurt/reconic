@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from reconic.config import Settings
+from reconic.config import TOR_PROXY, Settings
 from reconic.console import err_console
 from reconic.core import waf
 from reconic.core.ratelimit import RateLimiter
@@ -76,7 +76,11 @@ class Transport:
         )
 
     async def __aenter__(self) -> Transport:
-        egress: list[str | None] = list(self.settings.proxies) or [None]
+        egress: list[str | None] = list(self.settings.proxies)
+        if self.settings.tor and not egress:
+            # Tor is the egress unless the operator supplied their own proxies.
+            egress = [TOR_PROXY]
+        egress = egress or [None]
         self._clients = [self._make_client(p) for p in egress]
         self._client_cycle = itertools.cycle(self._clients)
         return self
@@ -204,6 +208,20 @@ class Transport:
 
     async def head(self, url: str, **kwargs) -> Response | None:
         return await self.request("HEAD", url, read_body=False, **kwargs)
+
+    async def egress_ip(self) -> str | None:
+        """Return the public IP a target would see, for anonymity verification.
+
+        Goes through the same egress (Tor/proxy) as every other request, so the
+        operator can confirm their real address is not what reaches the target.
+        """
+        for url in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+            resp = await self.get(url, follow_redirects=True)
+            if resp is not None and resp.status == 200:
+                ip = (resp.text or "").strip()
+                if ip and len(ip) <= 45:
+                    return ip
+        return None
 
 
 def _parse_retry_after(value: str | None) -> float | None:

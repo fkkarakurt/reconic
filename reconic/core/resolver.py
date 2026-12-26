@@ -14,12 +14,24 @@ import secrets
 
 import dns.asyncresolver
 import dns.resolver
+import httpx
+
+# DNS-over-HTTPS JSON endpoints. Using these instead of the system resolver
+# keeps target lookups off the operator's ISP/resolver during an anonymous scan.
+_DOH_ENDPOINTS = (
+    "https://cloudflare-dns.com/dns-query",
+    "https://dns.google/resolve",
+)
 
 
 class Resolver:
     def __init__(self, concurrency: int = 100, timeout: float = 5.0,
-                 nameservers: list[str] | None = None):
+                 nameservers: list[str] | None = None,
+                 doh: bool = False, proxy: str | None = None):
         self._sem = asyncio.Semaphore(max(1, concurrency))
+        self._timeout = timeout
+        self._doh = doh
+        self._proxy = proxy
         self._resolver = dns.asyncresolver.Resolver()
         self._resolver.lifetime = timeout
         self._resolver.timeout = timeout
@@ -28,6 +40,8 @@ class Resolver:
 
     async def resolve(self, name: str, rdtype: str = "A") -> list[str]:
         """Return record values for ``name``/``rdtype``; empty list on any failure."""
+        if self._doh:
+            return await self._resolve_doh(name, rdtype)
         async with self._sem:
             try:
                 answer = await self._resolver.resolve(name, rdtype)
@@ -37,6 +51,29 @@ class Resolver:
             except Exception:
                 return []
         return sorted(str(r).rstrip(".") for r in answer)
+
+    async def _resolve_doh(self, name: str, rdtype: str) -> list[str]:
+        """Resolve over HTTPS (through the proxy, if any) to avoid a DNS leak."""
+        params = {"name": name, "type": rdtype}
+        headers = {"accept": "application/dns-json"}
+        async with self._sem:
+            for endpoint in _DOH_ENDPOINTS:
+                try:
+                    async with httpx.AsyncClient(timeout=self._timeout,
+                                                 proxy=self._proxy) as client:
+                        resp = await client.get(endpoint, params=params,
+                                                headers=headers)
+                    if resp.status_code != 200:
+                        continue
+                    answers = resp.json().get("Answer", [])
+                    values = [a["data"].rstrip(".") for a in answers
+                              if "data" in a]
+                    if values:
+                        return sorted(values)
+                    return []  # resolved, no matching records
+                except Exception:
+                    continue
+        return []
 
     async def resolves(self, name: str) -> bool:
         return bool(await self.resolve(name, "A"))

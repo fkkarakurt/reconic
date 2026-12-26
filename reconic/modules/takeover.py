@@ -72,7 +72,8 @@ class TakeoverModule(Module):
         if not hosts:
             return
 
-        resolver = Resolver(timeout=min(5.0, self.settings.timeout))
+        resolver = Resolver(timeout=min(5.0, self.settings.timeout),
+                            doh=self.settings.doh, proxy=self.settings.egress_proxy())
         await asyncio.gather(
             *(self._check(transport, resolver, target, h) for h in hosts)
         )

@@ -12,6 +12,9 @@ import dataclasses
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Default Tor SOCKS5 listener. socks5h resolves DNS through Tor as well.
+TOR_PROXY = "socks5://127.0.0.1:9050"
+
 
 @dataclass
 class Settings:
@@ -33,6 +36,11 @@ class Settings:
     verify_tls: bool = False       # recon targets often have broken chains
     extra_headers: dict[str, str] = field(default_factory=dict)
     waf_adaptive: bool = True      # auto-detect WAF and back off / reshape
+
+    # --- operator anonymity (OpSec: hide the source, never a cloak for abuse) ---
+    tor: bool = False              # route HTTP through Tor SOCKS5 (127.0.0.1:9050)
+    doh: bool = False              # resolve names over HTTPS, not the system resolver
+    anonymous: bool = False        # strict source-anonymity: Tor + DoH + no raw sockets
 
     # --- modules & output ---
     modules: list[str] = field(default_factory=list)  # empty = all enabled
@@ -56,6 +64,14 @@ class Settings:
     api_keys: dict[str, str] = field(default_factory=dict)
 
     profile_name: str = "normal"
+
+    def egress_proxy(self) -> str | None:
+        """The effective outbound proxy: explicit proxy first, else Tor if on."""
+        if self.proxies:
+            return self.proxies[0]
+        if self.tor:
+            return TOR_PROXY
+        return None
 
     def merge_file(self, path: Path) -> Settings:
         """Overlay values from a YAML config file (CLI still wins later)."""
@@ -109,3 +125,34 @@ def build_settings(profile: str = "normal") -> Settings:
     for key, value in base.items():
         setattr(settings, key, value)
     return settings
+
+
+# Modules that open raw TCP/UDP sockets directly and therefore cannot be routed
+# through an HTTP/SOCKS proxy — they would expose the operator's real IP.
+LEAKY_MODULES = frozenset({"ports"})
+
+
+def apply_anonymity(settings: Settings) -> list[str]:
+    """Wire the --anonymous profile. Returns human-readable notes for the banner.
+
+    Anonymity here means the *source* is hidden (Tor egress, DNS over HTTPS, no
+    identity rotation off): it protects the operator during authorized testing.
+    It does not make a scan undetectable to its target, and it is not a tool for
+    unauthorized access.
+    """
+    notes: list[str] = []
+    if not settings.anonymous:
+        return notes
+    settings.tor = True
+    settings.doh = True
+    settings.rotate_user_agent = True
+    notes.append("Tor egress + DNS over HTTPS enabled")
+    if settings.modules:
+        kept = [m for m in settings.modules if m not in LEAKY_MODULES]
+        if kept != settings.modules:
+            notes.append("raw-socket modules disabled (would leak real IP)")
+        settings.modules = kept
+    else:
+        # all-modules run: raw-socket scanners are turned off below in the engine
+        notes.append("raw-socket modules disabled (would leak real IP)")
+    return notes
