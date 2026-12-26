@@ -71,6 +71,9 @@ not promise to find every vulnerability; no tool honestly can.
 | `sqli` | SQL injection signal — error-based, quote-syntax and boolean-based |
 | `inject` | Confirmable injection signals: template injection, local file read, CRLF |
 | `ssrf` | Server-side request forgery — in-band cloud-metadata reflection + out-of-band (`--oast`) |
+| `xxe` | XML external entity on XML-speaking endpoints — in-band file read + out-of-band (`--oast`) |
+| `blindxss` | Plants tokened stored-XSS callbacks in headers/params/forms for out-of-band confirmation (`--oast`) |
+| `depconfusion` | Dependency confusion: unclaimed packages named in an exposed manifest |
 | `verifysecrets` | Confirms whether discovered API keys are live via a read-only provider call (`--verify-secrets`) |
 | `authz` | Missing access-control checks on an authenticated scan |
 | `correlate` | Verifies leaked endpoints and synthesises ranked attack paths |

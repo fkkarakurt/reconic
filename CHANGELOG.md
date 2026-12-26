@@ -7,6 +7,19 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **XXE detection** (`xxe`): targets XML-speaking endpoints and confirms external
+  entity injection in-band via a benign file read, with an out-of-band variant
+  under `--oast`.
+- **Blind XSS planting** (`blindxss`): injects tokened callbacks into logged
+  headers, parameters and form fields for out-of-band confirmation of stored XSS
+  (`--oast`).
+- **Dependency confusion** (`depconfusion`): reads an exposed `package.json` and
+  flags dependency names that are unregistered — and therefore claimable — on the
+  public npm registry.
+- **Stronger CORS checks**: the `null` Origin and look-alike suffix Origins are
+  now probed alongside arbitrary-origin reflection.
+- **More credential types** recognised and validated (SendGrid, Mailgun, GitLab,
+  npm, Shopify, Twilio, Square).
 - **SSRF detection** (`ssrf`): confirms server-side request forgery in-band when a
   URL-like parameter makes the server fetch and reflect the cloud metadata
   service, and plants per-parameter out-of-band callbacks with `--oast` for blind
