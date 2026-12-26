@@ -49,7 +49,8 @@ def correlate(target: Target) -> dict[str, dict[str, Any]]:
         return hosts.setdefault(
             name,
             {"ips": set(), "ports": [], "technologies": [],
-             "endpoints": [], "secrets": [], "paths": [], "waf": None},
+             "endpoints": [], "secrets": [], "paths": [], "waf": None,
+             "takeover": None},
         )
 
     for f in target.findings:
@@ -72,6 +73,8 @@ def correlate(target: Target) -> dict[str, dict[str, Any]]:
             )
         elif f.kind == "waf":
             host_entry(apex)["waf"] = f.value
+        elif f.kind == "subdomain_takeover":
+            host_entry(f.value)["takeover"] = f.data.get("service", "unknown")
 
     # make sets JSON-serialisable
     for entry in hosts.values():

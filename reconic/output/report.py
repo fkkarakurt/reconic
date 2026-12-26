@@ -89,6 +89,12 @@ def _hosts_section(hosts: dict) -> str:
     cards = []
     for name, h in sorted(hosts.items()):
         parts = []
+        if h.get("takeover"):
+            parts.append(_kv(
+                "TAKEOVER",
+                f'<span style="color:#ff4d6d;font-weight:700">'
+                f'{_esc(h["takeover"])} — dangling, claimable</span>',
+            ))
         if h["ips"]:
             parts.append(_kv("IPs", ", ".join(_esc(i) for i in h["ips"])))
         if h["waf"]:
