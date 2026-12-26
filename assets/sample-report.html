@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconic — example.com</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+background:#0d1117;color:#e6edf3}
+header{padding:28px 32px;border-bottom:1px solid #21262d;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:3px;color:#58a6ff}
+.target{font-size:22px;font-weight:700}
+.meta{color:#8d99ae;margin-left:auto;font-size:12px}
+section{padding:24px 32px;border-bottom:1px solid #161b22}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:2px;color:#8d99ae;margin:0 0 16px}
+.score-row{display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+.score{position:relative;display:flex;align-items:baseline;gap:4px;padding:16px 24px;border-radius:14px;
+background:#161b22;border:1px solid #21262d;border-left:4px solid var(--g)}
+.score .num{font-size:42px;font-weight:800;color:var(--g)}
+.score .den{color:#8d99ae}
+.score .grade{position:absolute;right:16px;bottom:8px;font-size:11px;color:#8d99ae}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;
+background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.totals{color:#8d99ae;font-size:12px;margin-left:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:16px}
+.card h3{margin:0 0 12px;font-size:15px;color:#58a6ff;word-break:break-all}
+.kv{display:flex;gap:10px;margin:6px 0;font-size:13px}
+.kv .k{color:#8d99ae;min-width:92px;flex-shrink:0}
+.kv .v{word-break:break-word}
+.kv ul{margin:0;padding-left:16px}
+.kv li{border-left:3px solid var(--c,#8d99ae);padding-left:8px;margin:3px 0;list-style:none}
+.kv li.crit{border-color:#ff4d6d;color:#ff8fa3}
+.kv li em{color:var(--c,#8d99ae);font-style:normal;font-size:11px;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:#8d99ae;font-weight:600;padding:8px;border-bottom:1px solid #21262d;font-size:11px;text-transform:uppercase}
+td{padding:8px;border-bottom:1px solid #161b22;vertical-align:top}
+td.val{word-break:break-all;max-width:420px}
+td.det{color:#8d99ae;word-break:break-word}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px}
+.muted{color:#8d99ae}
+footer{padding:20px 32px;color:#8d99ae;font-size:12px}
+</style></head>
+<body>
+<header>
+  <div class="brand">RECONIC</div>
+  <div class="target">example.com</div>
+  <div class="meta">scanned 2026-12-26 13:52 UTC</div>
+</header>
+
+<section class="score-row">
+  <div class="score" style="--g:#ff4d6d">
+    <div class="num">98</div><div class="den">/100</div>
+    <div class="grade">grade F</div>
+  </div>
+  <div class="chips"><span class="chip" style="--c:#ff4d6d">critical 3</span><span class="chip" style="--c:#ff8c42">high 5</span><span class="chip" style="--c:#ffd23f">medium 3</span><span class="chip" style="--c:#8d99ae">info 7</span><span class="chip" style="--c:#b388ff">WAF Cloudflare</span>
+    <div class="totals">18 findings · 5 hosts</div>
+  </div>
+</section>
+
+<section><h2>Attack surface</h2><div class="cards"><div class="card"><h3>api.example.com</h3><div class="kv"><span class="k">IPs</span><span class="v">104.20.1.2</span></div></div><div class="card"><h3>assets.example.com</h3><div class="kv"><span class="k">TAKEOVER</span><span class="v"><span style="color:#ff4d6d;font-weight:700">AWS S3 — dangling, claimable</span></span></div></div><div class="card"><h3>dev.example.com</h3><div class="kv"><span class="k">IPs</span><span class="v">104.20.1.9</span></div></div><div class="card"><h3>example.com</h3><div class="kv"><span class="k">Ports</span><span class="v">443/https, 22/ssh</span></div><div class="kv"><span class="k">Tech</span><span class="v">nginx 1.18.0, WordPress 5.7</span></div><div class="kv"><span class="k">Secrets</span><span class="v"><ul><li class='crit'>aws_access_key: AKIAIOSFODNN7EXAMPLE</li><li class='crit'>google_api_key: AIzaSyA...redacted</li></ul></span></div><div class="kv"><span class="k">Notable paths</span><span class="v"><ul><li style="--c:#ff4d6d">https://example.com/.env <em>critical</em></li><li style="--c:#ff8c42">https://example.com/.git/HEAD <em>high</em></li></ul></span></div></div><div class="card"><h3>legacy.example.com</h3><div class="kv"><span class="k">IPs</span><span class="v">203.0.113.7</span></div></div></div></section>
+<section><h2>Findings</h2><table><thead><tr><th>Severity</th><th>Type</th><th>Value</th><th>Detail</th></tr></thead><tbody><tr><td><span class="dot" style="--c:#ff4d6d"></span>critical</td><td>cve</td><td class="val">CVE-2021-44228</td><td class="det">technology=log4j 2.14, cvss=10.0</td></tr><tr><td><span class="dot" style="--c:#ff4d6d"></span>critical</td><td>secret</td><td class="val">aws_access_key: AKIAIOSFODNN7EXAMPLE</td><td class="det">type=aws_access_key</td></tr><tr><td><span class="dot" style="--c:#ff4d6d"></span>critical</td><td>path</td><td class="val">https://example.com/.env</td><td class="det">status=200, length=812</td></tr><tr><td><span class="dot" style="--c:#ff8c42"></span>high</td><td>subdomain_takeover</td><td class="val">assets.example.com</td><td class="det">service=AWS S3, cname=assets.example.com.s3.amazonaws.com</td></tr><tr><td><span class="dot" style="--c:#ff8c42"></span>high</td><td>secret</td><td class="val">google_api_key: AIzaSyA...redacted</td><td class="det">type=google_api_key</td></tr><tr><td><span class="dot" style="--c:#ff8c42"></span>high</td><td>path</td><td class="val">https://example.com/.git/HEAD</td><td class="det">status=200, length=41</td></tr><tr><td><span class="dot" style="--c:#ff8c42"></span>high</td><td>access_bypass</td><td class="val">https://example.com/admin/..;/</td><td class="det">technique=path:/admin/..;/, blocked=https://example.com/admin</td></tr><tr><td><span class="dot" style="--c:#ff8c42"></span>high</td><td>cors_misconfig</td><td class="val">https://api.example.com</td><td class="det">note=reflects arbitrary Origin with credentials</td></tr><tr><td><span class="dot" style="--c:#ffd23f"></span>medium</td><td>open_redirect</td><td class="val">https://example.com/?next=https://reconic-canary.example/</td><td class="det">parameter=next</td></tr><tr><td><span class="dot" style="--c:#ffd23f"></span>medium</td><td>missing_security_header</td><td class="val">content-security-policy</td><td class="det"></td></tr><tr><td><span class="dot" style="--c:#ffd23f"></span>medium</td><td>missing_security_header</td><td class="val">strict-transport-security</td><td class="det"></td></tr></tbody></table></section>
+
+<footer>Generated by Reconic · attack surface intelligence</footer>
+</body></html>

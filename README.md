@@ -115,7 +115,9 @@ Any profile value can be overridden per flag (`--rate`, `--jitter`,
 
 `console` (default, with risk score), `json`, `jsonl`, `csv`, and `html`.
 Status and progress always go to stderr, so `--silent` keeps stdout clean for
-piping. Write to a file with `-O/--output-file`.
+piping. Write to a file with `-O/--output-file`. Open
+[`assets/sample-report.html`](assets/sample-report.html) for a preview of the
+HTML report.
 
 ### API keys are optional
 
