@@ -57,6 +57,18 @@ def build_attack_paths(target: Target) -> list[Finding]:
                 f"Exposed sensitive file: {p.value.rsplit('/', 1)[-1]}", p.severity,
                 "A sensitive file is directly accessible.", p.value))
 
+    for g in f_by_kind.get("graphql_introspection", []):
+        paths.append(_path(
+            f"GraphQL introspection open: {g.value}", g.severity,
+            "The full GraphQL schema is readable — map mutations and fields for "
+            "authorization and business-logic testing.", g.value))
+
+    for s in f_by_kind.get("api_spec", []):
+        paths.append(_path(
+            f"Exposed API spec: {s.value}", s.severity,
+            "A public OpenAPI/Swagger spec maps every endpoint and parameter.",
+            s.value))
+
     for a in f_by_kind.get("access_bypass", []):
         paths.append(_path(
             f"Access-control bypass: {a.value}", a.severity,

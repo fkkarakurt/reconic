@@ -42,13 +42,16 @@ _LISTING = "<ListBucketResult"
 def candidate_names(domain: str) -> list[str]:
     """Guess plausible bucket names from a domain."""
     label = domain.split(".")[0]
-    bases = {label, domain.replace(".", "-"), domain.replace(".", "")}
+    # Deterministic, deduped base order so truncation is stable.
+    bases: list[str] = []
+    for base in (label, domain.replace(".", "-"), domain.replace(".", "")):
+        if base and base not in bases:
+            bases.append(base)
+
     names: list[str] = []
     seen: set[str] = set()
-    for base in bases:
-        if not base:
-            continue
-        for suffix in _SUFFIXES:
+    for suffix in _SUFFIXES:          # suffix "" first -> bare names ranked high
+        for base in bases:
             name = f"{base}{suffix}"
             # S3 bucket naming: 3-63 chars, lowercase/digits/hyphens/dots.
             if 3 <= len(name) <= 63 and name not in seen:
